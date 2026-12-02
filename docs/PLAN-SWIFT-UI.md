@@ -133,7 +133,7 @@ Final line: the summary (`转换完成：成功 X 个，失败 Y 个`); Swift ig
 - Settings window (⌘,): number field + stepper, range **1–1000, default 10**, stored in `UserDefaults` (`MaxFilesPerBatch`). Above 500 an orange hint warns about slow/large batches.
 - The limit counts files that are waiting, converting or failed. Successfully converted files do not use a slot, so large jobs can run in rounds without clearing the list.
 - Counter next to "Add Files…": `To convert: n / limit`, orange at the limit.
-- Files over the limit are **not added**; an orange status-bar message says how many and points to Settings (shown even during a run).
+- Files over the limit are **not added**; an orange status-bar message says how many and points to Settings. When the drop starts or happens during a run, the rejected/ignored counts are carried and folded into the running status and the final summary (e.g. `完成：成功 10 个，失败 0 个；有 2 个文件未加入…`), so the notice is not overwritten before it can be read. The counters reset after the summary (kept across chained runs) and on Clear List.
 - If the limit is lowered after files are listed, nothing is removed; a run takes the first N and the summary says how many are still waiting.
 - Side effect: bounds the command-line length passed to Python (macOS allows ~1 MB of arguments).
 
