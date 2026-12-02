@@ -125,6 +125,8 @@ build_swift_app() {
     -output "$APP_BUNDLE/Contents/MacOS/MarkdownConverter"
   cp convert.py "$APP_BUNDLE/Contents/Resources/convert.py"
   cp icon/icon.icns "$APP_BUNDLE/Contents/Resources/icon.icns"
+  # 界面语言跟随系统：en / zh-Hans
+  cp -R swift/Resources/*.lproj "$APP_BUNDLE/Contents/Resources/"
 
   if [ "$MODE" = "local" ]; then
     echo "==> 写入 config.json（仅本地构建）"
@@ -142,6 +144,8 @@ bundle, name, bid, min_os = sys.argv[1:5]
 exts = ["pdf", "docx", "pptx", "xlsx", "xls", "html", "csv", "txt", "epub"]
 d = {
     "CFBundleExecutable": "MarkdownConverter",
+    "CFBundleDevelopmentRegion": "en",
+    "CFBundleLocalizations": ["en", "zh-Hans"],
     "CFBundleIdentifier": bid,
     "CFBundleName": name,
     "CFBundleDisplayName": name,

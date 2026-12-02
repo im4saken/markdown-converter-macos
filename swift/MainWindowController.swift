@@ -166,7 +166,7 @@ final class MainWindowController: NSObject, NSTableViewDataSource, NSTableViewDe
             var notes: [String] = []
             if ignored > 0 { notes.append(String(format: S.ignoredFormat, ignored)) }
             if duplicates > 0 { notes.append(String(format: S.alreadyListedFormat, duplicates)) }
-            if !notes.isEmpty { setStatus(notes.joined(separator: "；")) }
+            if !notes.isEmpty { setStatus(notes.joined(separator: S.noteSeparator)) }
         }
         updateButtons()
 
@@ -365,7 +365,9 @@ final class MainWindowController: NSObject, NSTableViewDataSource, NSTableViewDe
         switch event {
         case .started: item.status = .converting
         case .succeeded(_, let out): item.status = .done(out)
-        case .failed(_, let msg): item.status = .failed(msg)
+        case .failed(_, let msg):
+            // convert.py 对“不是文件”返回固定中文，这里转成当前语言
+            item.status = .failed(msg == "不是文件" ? S.notAFile : msg)
         }
         reload(item)
     }
