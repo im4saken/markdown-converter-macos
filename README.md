@@ -8,7 +8,7 @@
 
 基于微软开源的 [markitdown](https://github.com/microsoft/markitdown)，Swift（AppKit）界面 + Python 转换脚本，无需打开终端。
 
-> **状态**：Swift 图形界面、分享扩展和新的构建脚本目前在 `swift-ui` 分支，**尚未在 macOS 上完整测试**（转换脚本 `convert.py` 已用模拟库验证）。设计与测试清单见 [docs/PLAN-SWIFT-UI.md](docs/PLAN-SWIFT-UI.md)。
+> **状态**：Swift 图形界面已在 macOS 26 / Apple 芯片（系统语言 繁體中文）上手动测试通过：构建、拖到图标、中文与带空格文件名、文件数上限、重新加入、退出确认、设置面板、Python 环境自动检测、本地化。**尚未验证**：访达「分享」菜单的实机效果（需先在系统设置里启用）和 `./build.sh --release` 打包。设计与测试清单见 [docs/PLAN-SWIFT-UI.md](docs/PLAN-SWIFT-UI.md)。
 
 ## 功能
 

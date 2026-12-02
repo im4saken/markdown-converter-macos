@@ -1,8 +1,8 @@
 # Project Plan: Native Swift Frontend
 
-> **Status (rev 3): code complete on branch `swift-ui`; first round of manual testing done.**
-> Tested on macOS 26 / Apple Silicon against the first implementation commit: clean compile with no Swift errors, universal binary, ad-hoc signed; icon drops (app closed and open), Chinese and space filenames, byte-identical output vs baseline, `--droplet-only`, Clear List, duplicate note, idle quit all pass.
-> **Not yet tested**: localization (zh-Hant, language switching), Share Sheet extension, max-files limit and Settings window, requeue-on-redrop, the new quit flow, and the Python environment check / custom location (all added after that test round).
+> **Status (rev 3): implemented and manually tested on macOS 26 / Apple Silicon (system language zh-Hant); ready to release once the two items below are checked.**
+> Verified: clean compile, universal binary, ad-hoc signing; icon drops (app closed and open); Chinese/space filenames; output byte-identical to baseline; `--droplet-only`; Clear List; duplicate note; requeue on re-drop; quit confirmation sheet and idle quit; max-files limit and counter; over-limit notice kept in the summary; Settings window (limit + Python section); automatic Python detection; gear button; zh-Hant localization; a plain `./build.sh` with no environment set.
+> **Still unverified**: the live Finder Share Sheet (needs enabling in System Settings), and the `./build.sh --release` zip. Custom-location variants (venv folder, `markitdown` shim, bad selections) and English / 简体 UI have not been exercised.
 > Baseline commit: `57439ad` (identical to upstream unim1012-netizen/markdown-converter-macos). Target repo: im4saken/markdown-converter-macos (this fork).
 
 ## 0. History
