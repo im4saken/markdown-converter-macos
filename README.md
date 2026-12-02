@@ -1,17 +1,25 @@
-# Markdown 转换器 · macOS 拖放式文档转换小工具
+# Markdown 转换器 · macOS 文档转换小工具
 
-把 PDF、Word、PPT、Excel、HTML 等文件**直接拖到图标上**，自动转换成同名的 Markdown（`.md`）文件，保存在原文件旁边。
+把 PDF、Word、PPT、Excel、HTML 等文件转换成同名的 Markdown（`.md`）文件。三种用法：
 
-基于微软开源的 [markitdown](https://github.com/microsoft/markitdown)，用 AppleScript 拖放应用（droplet）+ Python 实现，无需打开终端。
+- **图形界面**：双击打开窗口，拖入文件或文件夹，逐个文件显示进度，可选输出位置
+- **拖到图标上 / 访达「分享」菜单**：不用先打开窗口，文件会自动加入并开始转换
+- **旧版拖放小应用**（AppleScript droplet）：不需要 Xcode，行为保持原样
+
+基于微软开源的 [markitdown](https://github.com/microsoft/markitdown)，Swift（AppKit）界面 + Python 转换脚本，无需打开终端。
+
+> **状态**：Swift 图形界面、分享扩展和新的构建脚本目前在 `swift-ui` 分支，**尚未在 macOS 上完整测试**（转换脚本 `convert.py` 已用模拟库验证）。设计与测试清单见 [docs/PLAN-SWIFT-UI.md](docs/PLAN-SWIFT-UI.md)。
 
 ## 功能
 
-- 一键拖放转换：PDF / DOCX / PPTX / XLSX / XLS / HTML / CSV / 纯文本
-- 转换结果与源文件同名（`.md`），保存在原文件旁
-- 同名文件自动加 `_1`、`_2` 后缀，**不会覆盖已有文件**
-- 支持一次拖入多个文件，逐个转换
-- 转换完成后弹窗汇报成功 / 失败数量
-- **图形界面（Swift）**：双击打开窗口，拖入文件 / 文件夹，逐文件显示状态，可选择输出文件夹
+- 支持 PDF / DOCX / PPTX / XLSX / XLS / HTML / CSV / TXT / EPUB
+- 转换结果与源文件同名（`.md`），默认保存在原文件旁，也可以选择统一的输出文件夹
+- 同名文件自动加 `_1`、`_2` 后缀，**不会覆盖已有文件**；写入过程中被中止也不会留下写了一半的文件
+- 一次可处理多个文件或整个文件夹（递归），每个文件单独显示 等待中 / 转换中 / ✓ / ✗
+- 「设置」里可限制一次最多处理的文件数（默认 10），超出时有橙色警告
+- 访达「分享」菜单、拖到图标、「打开方式」都能直接发送文件
+- 界面语言跟随系统：简体中文 / 繁體中文 / English
+- 通用二进制（Apple 芯片 + Intel）
 
 ## 效果
 
@@ -35,10 +43,11 @@ git clone https://github.com/im4saken/markdown-converter-macos.git && cd markdow
 安装完成后：
 
 1. 打开「应用程序」（`Command + Shift + A`），找到 **Markdown 转换器**
-2. 把要转的 PDF / Word / PPT / Excel 文件**直接拖到图标上**松手
-3. 转换好的同名 `.md` 文件自动出现在原文件旁边
+2. 双击打开窗口，或者把要转的 PDF / Word / PPT / Excel 文件**直接拖到图标上**松手
+3. 转换好的同名 `.md` 文件自动出现在原文件旁边（或你选的输出文件夹）
 
-> 第一次运行会自动安装 `markitdown` 依赖（含 PDF / Word / PPT / Excel 支持），需要 1-3 分钟，请耐心等待。
+> 构建时如果本机 Python 还没有 `markitdown`，`build.sh` 会自动安装（含 PDF / Word / PPT / Excel 支持），需要 1-3 分钟，请耐心等待。
+> 构建 Swift 版本需要 Xcode Command Line Tools；没有的话见下面的 `--droplet-only`。
 
 ## 构建说明（分步）
 
@@ -51,13 +60,17 @@ cd markdown-converter-macos
 cp -R "dist/Markdown 转换器.app" /Applications/
 ```
 
-`build.sh` 会自动完成：
+`build.sh` 的用法：
 
-1. 检查 / 安装 `markitdown[pdf,docx,pptx,xlsx]`
-2. 编译 AppleScript 拖放应用
-3. 组装转换脚本与图标
+| 命令 | 结果 |
+|---|---|
+| `./build.sh` | 构建 Swift 图形界面版（本地构建：检查/安装 markitdown，并把当前 Python 路径写入 `config.json`） |
+| `./build.sh --release` | 同上，但不写 `config.json`（可在别的电脑上用），并打包 `dist/Markdown-Converter-macOS-universal.zip` |
+| `./build.sh --droplet-only` | 只构建旧的 AppleScript 拖放小应用，不需要 Xcode |
 
-## 手动构建（可选）
+Swift 版本的构建步骤：分别编译 arm64 与 x86_64 并用 `lipo` 合并 → 编译分享扩展 → 组装 `.app`（脚本、图标、各语言文字）→ 生成 `Info.plist` → 临时（ad-hoc）签名。产物在 `dist/Markdown 转换器.app`。
+
+## 旧版拖放小应用的手动构建（可选）
 
 ```bash
 # 1. 安装依赖
@@ -128,10 +141,12 @@ pipx install "markitdown[pdf,docx,pptx,xlsx]"
 
 | 层 | 技术 |
 |---|---|
-| 拖放入口 | AppleScript droplet（`main.applescript`） |
-| 转换引擎 | [microsoft/markitdown](https://github.com/microsoft/markitdown) |
-| 文件类型识别 | magika（markitdown 内置） |
-| 转换脚本 | `convert.py`（含重名保护、批量处理） |
+| 图形界面 | Swift + AppKit（`swift/`，无第三方依赖），负责窗口、拖放、设置、本地化 |
+| 分享菜单 | 沙盒分享扩展（`share-extension/`），只把文件转交给主应用 |
+| 转换脚本 | `convert.py`：重名保护、原子写入、`--stream` 逐文件输出协议、`--outdir` |
+| 界面 ↔ 脚本 | 界面启动 `convert.py --stream`，按行读取 `start / ok / fail`（以序号对应文件） |
+| 转换引擎 | [microsoft/markitdown](https://github.com/microsoft/markitdown)（文件类型识别用其内置的 magika） |
+| 旧版入口 | AppleScript droplet（`main.applescript`，`--droplet-only`） |
 
 ## 项目结构
 
@@ -139,9 +154,14 @@ pipx install "markitdown[pdf,docx,pptx,xlsx]"
 .
 ├── convert.py          # 核心转换脚本（--stream / --outdir）
 ├── swift/              # Swift 图形界面（AppKit，无第三方依赖）
-├── share-extension/    # 分享菜单扩展（.appex）
+│   ├── main.swift, AppDelegate.swift, MainWindowController.swift
+│   ├── DropZoneView.swift, FileItem.swift, Converter.swift
+│   ├── Settings.swift  # 设置（一次最多处理的文件数）与设置窗口
+│   ├── Strings.swift   # 所有界面文字（NSLocalizedString）
+│   └── Resources/      # en / zh-Hans / zh-Hant 的 .lproj
+├── share-extension/    # 分享菜单扩展（.appex）及其本地化、沙盒 entitlements
 ├── main.applescript    # 旧版拖放应用源码（AppleScript，--droplet-only）
-├── docs/PLAN-SWIFT-UI.md  # 设计方案
+├── docs/PLAN-SWIFT-UI.md  # 设计方案、实现状态与测试清单
 ├── build.sh            # 构建脚本（--release / --droplet-only）
 ├── icon/
 │   ├── icon_1024.png   # 图标源文件（1024px）
