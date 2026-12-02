@@ -27,7 +27,7 @@
 
 ## 預覽
 
-![icon](icon/icon_1024.png)
+![主視窗介面](docs/screenshot.png)
 
 ## 環境需求
 

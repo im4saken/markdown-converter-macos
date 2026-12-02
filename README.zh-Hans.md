@@ -27,7 +27,7 @@
 
 ## 效果
 
-![icon](icon/icon_1024.png)
+![主窗口界面](docs/screenshot.png)
 
 ## 环境要求
 

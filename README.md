@@ -27,7 +27,7 @@ Built on Microsoft's open-source [markitdown](https://github.com/microsoft/marki
 
 ## Preview
 
-![icon](icon/icon_1024.png)
+![Markdown Converter window](docs/screenshot.png)
 
 ## Requirements
 
