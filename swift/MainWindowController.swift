@@ -8,6 +8,7 @@ final class MainWindowController: NSObject, NSTableViewDataSource, NSTableViewDe
     private var outputDir: URL?
 
     private var run: ConversionRun?
+    private var runStartedAt: Date?
     private var runItems: [FileItem] = []
     private var pendingRetryFailed: Bool?   // 等 Python 环境就绪后要开始的一轮（retryFailed 参数）
     private var restartAfterRun = false
@@ -424,6 +425,7 @@ final class MainWindowController: NSObject, NSTableViewDataSource, NSTableViewDe
         for item in todo { item.status = .waiting }
         table.reloadData()
 
+        runStartedAt = Date()
         let r = ConversionRun(python: python, script: script, files: todo.map { $0.url }, outdir: outputDir)
         r.onEvent = { [weak self] event in self?.handle(event) }
         r.onFinish = { [weak self] code, tail in self?.finished(code: code, stderrTail: tail) }
@@ -461,6 +463,12 @@ final class MainWindowController: NSObject, NSTableViewDataSource, NSTableViewDe
         reload(item)
     }
 
+    private static func formatElapsed(_ t: TimeInterval) -> String {
+        if t < 60 { return String(format: "%.1f s", t) }
+        let m = Int(t) / 60, sec = Int(t) % 60
+        return String(format: "%d min %02d s", m, sec)
+    }
+
     private func finished(code: Int32, stderrTail: String) {
         run = nil
         // 用户正在确认“退出”的时候转换已经自己结束了：没有可中止的东西，直接退出
@@ -488,6 +496,10 @@ final class MainWindowController: NSObject, NSTableViewDataSource, NSTableViewDe
         table.reloadData()
         let remaining = items.filter { isWaiting($0) }.count
         var summary = String(format: S.summaryFormat, ok, failed)
+        if let t0 = runStartedAt {
+            summary += S.noteSeparator + String(format: S.elapsedFormat, Self.formatElapsed(Date().timeIntervalSince(t0)))
+            runStartedAt = nil
+        }
         if remaining > 0 && !restartAfterRun {
             summary += S.noteSeparator + String(format: S.remainingFormat, remaining)
         }

@@ -31,6 +31,7 @@ enum S {
     static let summaryFormat = t("Done: %d succeeded, %d failed")
     static let ignoredFormat = t("%d unsupported file(s) ignored")
     static let alreadyListedFormat = t("%d file(s) already in the list")
+    static let elapsedFormat = t("Time: %@")
     static let noteSeparator = t("; ")
     static let menuChoosePython = t("Choose Python…")
     static let menuAbout = t("About Markdown Converter")

@@ -64,3 +64,4 @@
 "Can’t use this selection" = "無法使用這個選擇";
 "Couldn’t find a Python for “%@”. Choose a python executable, a virtual environment folder, or the markitdown command." = "找不到「%@」對應的 Python。請選擇 python 可執行檔、虛擬環境資料夾，或 markitdown 指令。";
 "Based on unim1012-netizen/markdown-converter-macos (MIT).\nConversion engine: Microsoft markitdown (MIT).\nIcon artwork generated with Google Gemini." = "基於 unim1012-netizen/markdown-converter-macos（MIT）。\n轉換引擎：Microsoft markitdown（MIT）。\n圖示圖像由 Google Gemini 生成。";
+"Time: %@" = "耗時：%@";
