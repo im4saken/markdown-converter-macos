@@ -190,6 +190,10 @@ pipx install "markitdown[pdf,docx,pptx,xlsx]"
 └── README.zh-Hans.md   # 简体中文
 ```
 
+## 致謝
+
+- App 圖示：原始圖像由 Google Gemini 生成（2026）；以 Pillow 套用圖示形狀並封裝。
+
 ## 授權
 
 [MIT](LICENSE)

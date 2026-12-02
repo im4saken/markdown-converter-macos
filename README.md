@@ -190,6 +190,10 @@ Release builds are ad-hoc signed and not notarized by Apple, so Gatekeeper block
 └── README.zh-Hans.md   # 简体中文
 ```
 
+## Credits
+
+- App icon: artwork generated with Google Gemini (2026); shaped and packaged with Pillow.
+
 ## License
 
 [MIT](LICENSE)
