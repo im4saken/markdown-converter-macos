@@ -95,6 +95,14 @@ cp icon/icon.icns /tmp/MarkdownConverter.app/Contents/Resources/
   ```
 - 扩展只负责转交文件，转换仍由主应用完成；不支持的格式会在主窗口提示“已忽略”
 
+### 一次最多处理的文件数
+
+菜单「设置…」（`⌘,`）里可以设置「一次最多处理的文件数」（默认 100，范围 1–1000）：
+
+- 窗口里「添加文件」按钮旁显示 `待转换：已有 / 上限`，达到上限变橙色
+- 超出上限的文件**不会加入列表**，底部状态栏用橙色提示“有 N 个文件未加入…”，已转换完成的文件不占名额，可以分几轮处理
+- 设置值超过 500 时，设置面板会提示“批量太大可能很慢，并占用较多内存”
+
 **Python 查找顺序**（找到第一个能 `import markitdown` 的）：菜单里「选择 Python…」设置的路径 → 构建时写入的 `config.json`（仅本地构建）→ `~/.venvs/markitdown` → pipx / uv 的 markitdown 环境 → `/opt/homebrew/bin/python3` → `/usr/local/bin/python3`。
 都找不到时会弹窗提示，可以手动选择。推荐用 pipx 安装：
 

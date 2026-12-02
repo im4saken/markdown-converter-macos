@@ -22,6 +22,7 @@ final class MainWindowController: NSObject, NSTableViewDataSource, NSTableViewDe
     private let outputLabel = NSTextField(labelWithString: "")
     private let chooseOutputButton = NSButton(title: S.chooseEllipsis, target: nil, action: nil)
     private let statusLabel = NSTextField(labelWithString: S.statusIdle)
+    private let countLabel = NSTextField(labelWithString: "")
 
     var isRunning: Bool { run != nil || starting }
 
@@ -40,6 +41,9 @@ final class MainWindowController: NSObject, NSTableViewDataSource, NSTableViewDe
         buildUI()
         window.center()
         updateButtons()
+        NotificationCenter.default.addObserver(forName: AppSettings.didChange, object: nil, queue: .main) { [weak self] _ in
+            self?.updateButtons()
+        }
     }
 
     // MARK: - UI
@@ -67,6 +71,8 @@ final class MainWindowController: NSObject, NSTableViewDataSource, NSTableViewDe
         outputLabel.lineBreakMode = .byTruncatingMiddle
         outputLabel.textColor = .secondaryLabelColor
         outputLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        countLabel.font = NSFont.systemFont(ofSize: NSFont.smallSystemFontSize)
+        countLabel.textColor = .secondaryLabelColor
         statusLabel.lineBreakMode = .byTruncatingTail
         statusLabel.textColor = .secondaryLabelColor
         statusLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
@@ -94,7 +100,7 @@ final class MainWindowController: NSObject, NSTableViewDataSource, NSTableViewDe
         scroll.borderType = .bezelBorder
 
         let all: [NSView] = [dropZone, addButton, clearButton, scroll, outputPopup,
-                             outputLabel, chooseOutputButton, statusLabel, startButton]
+                             outputLabel, chooseOutputButton, statusLabel, startButton, countLabel]
         for v in all {
             v.translatesAutoresizingMaskIntoConstraints = false
             content.addSubview(v)
@@ -109,6 +115,9 @@ final class MainWindowController: NSObject, NSTableViewDataSource, NSTableViewDe
 
             addButton.topAnchor.constraint(equalTo: dropZone.bottomAnchor, constant: 10),
             addButton.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: m),
+            countLabel.leadingAnchor.constraint(equalTo: addButton.trailingAnchor, constant: 12),
+            countLabel.centerYAnchor.constraint(equalTo: addButton.centerYAnchor),
+            countLabel.trailingAnchor.constraint(lessThanOrEqualTo: clearButton.leadingAnchor, constant: -8),
             clearButton.centerYAnchor.constraint(equalTo: addButton.centerYAnchor),
             clearButton.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -m),
 
@@ -137,10 +146,24 @@ final class MainWindowController: NSObject, NSTableViewDataSource, NSTableViewDe
     private func updateButtons() {
         startButton.isEnabled = !isRunning && items.contains(where: { $0.needsConversion })
         clearButton.isEnabled = !isRunning && !items.isEmpty
+
+        let limit = AppSettings.maxFiles
+        let pending = pendingCount
+        countLabel.stringValue = String(format: S.countFormat, pending, limit)
+        countLabel.textColor = pending >= limit ? .systemOrange : .secondaryLabelColor
     }
 
-    private func setStatus(_ text: String) {
+    /// 还没转换完成的文件数（等待 / 转换中 / 失败），这些占用“一次最多处理”的名额
+    private var pendingCount: Int {
+        items.filter { item in
+            if case .done = item.status { return false }
+            return true
+        }.count
+    }
+
+    private func setStatus(_ text: String, warning: Bool = false) {
         statusLabel.stringValue = text
+        statusLabel.textColor = warning ? .systemOrange : .secondaryLabelColor
     }
 
     // MARK: - Adding files
@@ -148,25 +171,34 @@ final class MainWindowController: NSObject, NSTableViewDataSource, NSTableViewDe
     /// 加入文件/文件夹。autoStart 用于拖到图标上 / 打开方式。
     func add(urls: [URL], autoStart: Bool) {
         let (files, ignored) = FileCollector.collect(urls)
+        let limit = AppSettings.maxFiles
+        var room = max(0, limit - pendingCount)
         var added = 0
         var duplicates = 0
+        var overLimit = 0
         for f in files {
             let item = FileItem(url: f)
-            if itemKeys.insert(item.key).inserted {
+            if itemKeys.contains(item.key) {
+                duplicates += 1
+            } else if room > 0 {
+                itemKeys.insert(item.key)
                 items.append(item)
+                room -= 1
                 added += 1
             } else {
-                duplicates += 1
+                overLimit += 1
             }
         }
         table.reloadData()
         if !items.isEmpty { table.scrollRowToVisible(items.count - 1) }
 
-        if !isRunning {
-            var notes: [String] = []
-            if ignored > 0 { notes.append(String(format: S.ignoredFormat, ignored)) }
-            if duplicates > 0 { notes.append(String(format: S.alreadyListedFormat, duplicates)) }
-            if !notes.isEmpty { setStatus(notes.joined(separator: S.noteSeparator)) }
+        var notes: [String] = []
+        if overLimit > 0 { notes.append(String(format: S.overLimitFormat, overLimit, limit)) }
+        if ignored > 0 { notes.append(String(format: S.ignoredFormat, ignored)) }
+        if duplicates > 0 { notes.append(String(format: S.alreadyListedFormat, duplicates)) }
+        // 超出上限的警告任何时候都要显示；其他提示只在空闲时显示
+        if !notes.isEmpty, overLimit > 0 || !isRunning {
+            setStatus(notes.joined(separator: S.noteSeparator), warning: overLimit > 0)
         }
         updateButtons()
 
@@ -300,7 +332,8 @@ final class MainWindowController: NSObject, NSTableViewDataSource, NSTableViewDe
     /// retryFailed=false：只转换新加入、还没处理过的文件（用于一轮结束后接着处理排队的文件）
     private func beginRun(retryFailed: Bool) {
         guard !isRunning else { return }
-        let todo = items.filter { retryFailed ? $0.needsConversion : isWaiting($0) }
+        let candidates = items.filter { retryFailed ? $0.needsConversion : isWaiting($0) }
+        let todo = Array(candidates.prefix(AppSettings.maxFiles))
         guard !todo.isEmpty else { return }
 
         starting = true
@@ -389,7 +422,12 @@ final class MainWindowController: NSObject, NSTableViewDataSource, NSTableViewDe
         }
         runItems = []
         table.reloadData()
-        setStatus(String(format: S.summaryFormat, ok, failed))
+        let remaining = items.filter { isWaiting($0) }.count
+        var summary = String(format: S.summaryFormat, ok, failed)
+        if remaining > 0 && !restartAfterRun {
+            summary += S.noteSeparator + String(format: S.remainingFormat, remaining)
+        }
+        setStatus(summary, warning: remaining > 0 && !restartAfterRun)
         updateButtons()
 
         if restartAfterRun {

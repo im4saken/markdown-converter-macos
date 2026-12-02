@@ -56,6 +56,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                         action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)),
                         keyEquivalent: "")
         appMenu.addItem(.separator())
+        let settings = appMenu.addItem(withTitle: S.menuSettings,
+                                       action: #selector(SettingsWindowController.show),
+                                       keyEquivalent: ",")
+        settings.target = SettingsWindowController.shared
         let py = appMenu.addItem(withTitle: S.menuChoosePython,
                                  action: #selector(MainWindowController.choosePythonAction),
                                  keyEquivalent: "")

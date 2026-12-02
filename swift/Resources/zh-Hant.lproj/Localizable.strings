@@ -40,3 +40,11 @@
 "A conversion is still running" = "轉換仍在進行中";
 "Quitting now will stop it (files already converted are kept)." = "現在結束會中止轉換（已完成的檔案會保留）。";
 "Quit" = "結束";
+"Settings…" = "設定…";
+"Settings" = "設定";
+"Maximum files at a time:" = "一次最多處理的檔案數：";
+"Files beyond this limit are not added to the list, so convert large folders in several rounds." = "超過這個數量的檔案不會加入列表，大型資料夾請分幾輪轉換。";
+"⚠︎ Large batches can be slow and use a lot of memory." = "⚠︎ 批次太大可能很慢，並佔用較多記憶體。";
+"To convert: %d / %d" = "待轉換：%d / %d";
+"%d file(s) not added: the limit is %d at a time (change it in Settings)" = "有 %d 個檔案未加入：一次最多處理 %d 個（可在「設定」中修改）";
+"%d file(s) still waiting, click Start again" = "還有 %d 個檔案在等待，請再點一次「開始轉換」";

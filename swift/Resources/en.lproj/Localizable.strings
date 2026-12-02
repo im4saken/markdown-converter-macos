@@ -40,3 +40,11 @@
 "A conversion is still running" = "A conversion is still running";
 "Quitting now will stop it (files already converted are kept)." = "Quitting now will stop it (files already converted are kept).";
 "Quit" = "Quit";
+"Settings…" = "Settings…";
+"Settings" = "Settings";
+"Maximum files at a time:" = "Maximum files at a time:";
+"Files beyond this limit are not added to the list, so convert large folders in several rounds." = "Files beyond this limit are not added to the list, so convert large folders in several rounds.";
+"⚠︎ Large batches can be slow and use a lot of memory." = "⚠︎ Large batches can be slow and use a lot of memory.";
+"To convert: %d / %d" = "To convert: %d / %d";
+"%d file(s) not added: the limit is %d at a time (change it in Settings)" = "%d file(s) not added: the limit is %d at a time (change it in Settings)";
+"%d file(s) still waiting, click Start again" = "%d file(s) still waiting, click Start again";

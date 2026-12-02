@@ -40,3 +40,11 @@
 "A conversion is still running" = "转换仍在进行";
 "Quitting now will stop it (files already converted are kept)." = "现在退出会中止转换（已完成的文件会保留）。";
 "Quit" = "退出";
+"Settings…" = "设置…";
+"Settings" = "设置";
+"Maximum files at a time:" = "一次最多处理的文件数：";
+"Files beyond this limit are not added to the list, so convert large folders in several rounds." = "超过这个数量的文件不会加入列表，大文件夹请分几轮转换。";
+"⚠︎ Large batches can be slow and use a lot of memory." = "⚠︎ 批量太大可能很慢，并占用较多内存。";
+"To convert: %d / %d" = "待转换：%d / %d";
+"%d file(s) not added: the limit is %d at a time (change it in Settings)" = "有 %d 个文件未加入：一次最多处理 %d 个（可在「设置」中修改）";
+"%d file(s) still waiting, click Start again" = "还有 %d 个文件在等待，请再点一次「开始转换」";

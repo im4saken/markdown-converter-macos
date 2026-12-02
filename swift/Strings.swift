@@ -53,4 +53,12 @@ enum S {
     static let quitWhileRunningTitle = t("A conversion is still running")
     static let quitWhileRunningBody = t("Quitting now will stop it (files already converted are kept).")
     static let quit = t("Quit")
+    static let menuSettings = t("Settings…")
+    static let settingsTitle = t("Settings")
+    static let settingsMaxFiles = t("Maximum files at a time:")
+    static let settingsMaxFilesHelp = t("Files beyond this limit are not added to the list, so convert large folders in several rounds.")
+    static let settingsLargeWarning = t("⚠︎ Large batches can be slow and use a lot of memory.")
+    static let countFormat = t("To convert: %d / %d")
+    static let overLimitFormat = t("%d file(s) not added: the limit is %d at a time (change it in Settings)")
+    static let remainingFormat = t("%d file(s) still waiting, click Start again")
 }
