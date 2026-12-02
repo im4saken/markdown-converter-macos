@@ -165,7 +165,7 @@ Swift build: requires `swiftc` and `lipo` (Xcode Command Line Tools). Compiles `
 
 ### 4.8 `README.md` (done)
 
-GUI usage, Share Sheet steps, max-files setting, Python discovery order, Gatekeeper steps for downloaded builds, build flags, project structure, fork clone URLs.
+Three language versions: `README.md` (English), `README.zh-Hant.md` (Traditional Chinese), `README.zh-Hans.md` (Simplified Chinese), cross-linked at the top; keep them in sync. Contents: GUI usage, Share Sheet steps, max-files setting, Python discovery order, Gatekeeper steps for downloaded builds, build flags, project structure, fork clone URLs.
 
 ## 5. Verification Checklist (to run on macOS)
 
