@@ -63,3 +63,4 @@
 "Choose a python executable, a virtual environment folder, or the markitdown command" = "选择 python 可执行文件、虚拟环境文件夹，或 markitdown 命令";
 "Can’t use this selection" = "无法使用这个选择";
 "Couldn’t find a Python for “%@”. Choose a python executable, a virtual environment folder, or the markitdown command." = "找不到“%@”对应的 Python。请选择 python 可执行文件、虚拟环境文件夹，或 markitdown 命令。";
+"Based on unim1012-netizen/markdown-converter-macos (MIT).\nConversion engine: Microsoft markitdown (MIT).\nIcon artwork generated with Google Gemini." = "基于 unim1012-netizen/markdown-converter-macos（MIT）。\n转换引擎：Microsoft markitdown（MIT）。\n图标图像由 Google Gemini 生成。";

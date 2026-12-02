@@ -75,4 +75,5 @@ enum S {
     static let settingsChoosePrompt = t("Choose a python executable, a virtual environment folder, or the markitdown command")
     static let chooseUnusableTitle = t("Can’t use this selection")
     static let chooseNoInterpreterFormat = t("Couldn’t find a Python for “%@”. Choose a python executable, a virtual environment folder, or the markitdown command.")
+    static let aboutCredits = t("Based on unim1012-netizen/markdown-converter-macos (MIT).\nConversion engine: Microsoft markitdown (MIT).\nIcon artwork generated with Google Gemini.")
 }

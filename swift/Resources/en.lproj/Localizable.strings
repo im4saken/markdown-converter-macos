@@ -63,3 +63,4 @@
 "Choose a python executable, a virtual environment folder, or the markitdown command" = "Choose a python executable, a virtual environment folder, or the markitdown command";
 "Can’t use this selection" = "Can’t use this selection";
 "Couldn’t find a Python for “%@”. Choose a python executable, a virtual environment folder, or the markitdown command." = "Couldn’t find a Python for “%@”. Choose a python executable, a virtual environment folder, or the markitdown command.";
+"Based on unim1012-netizen/markdown-converter-macos (MIT).\nConversion engine: Microsoft markitdown (MIT).\nIcon artwork generated with Google Gemini." = "Based on unim1012-netizen/markdown-converter-macos (MIT).\nConversion engine: Microsoft markitdown (MIT).\nIcon artwork generated with Google Gemini.";

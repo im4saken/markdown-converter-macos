@@ -211,8 +211,10 @@ d = {
     "CFBundleDevelopmentRegion": "en",
     "CFBundleLocalizations": ["en", "zh-Hans", "zh-Hant"],
     "CFBundleIdentifier": bid,
-    "CFBundleName": name,
-    "CFBundleDisplayName": name,
+    # 默认（回退）名称用英文；各语言的名称由 Resources/<lang>.lproj/InfoPlist.strings 提供
+    "CFBundleName": "Markdown Converter",
+    "CFBundleDisplayName": "Markdown Converter",
+    "NSHumanReadableCopyright": "Copyright (c) 2026 im4saken. MIT License.",
     "CFBundlePackageType": "APPL",
     "CFBundleInfoDictionaryVersion": "6.0",
     "CFBundleShortVersionString": "1.0",

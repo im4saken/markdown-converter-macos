@@ -38,6 +38,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return .terminateLater
     }
 
+    /// 自己指定名称和说明文字，这样「关于」面板一定跟随界面语言
+    @objc private func showAbout() {
+        let credits = NSAttributedString(
+            string: S.aboutCredits,
+            attributes: [
+                .font: NSFont.systemFont(ofSize: 11),
+                .foregroundColor: NSColor.labelColor,
+            ]
+        )
+        NSApp.orderFrontStandardAboutPanel(options: [
+            .applicationName: S.appName,
+            .credits: credits,
+        ])
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
     private func buildMenu(target c: MainWindowController) {
         let mainMenu = NSMenu()
 
@@ -45,9 +61,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         mainMenu.addItem(appItem)
         let appMenu = NSMenu()
         appItem.submenu = appMenu
-        appMenu.addItem(withTitle: S.menuAbout,
-                        action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)),
-                        keyEquivalent: "")
+        let about = appMenu.addItem(withTitle: S.menuAbout,
+                                    action: #selector(showAbout),
+                                    keyEquivalent: "")
+        about.target = self
         appMenu.addItem(.separator())
         let settings = appMenu.addItem(withTitle: S.menuSettings,
                                        action: #selector(SettingsWindowController.show),
