@@ -8,7 +8,7 @@ struct PythonInfo {
     let markitdownVersion: String
 }
 
-enum PythonProblem {
+enum PythonProblem: Error {
     case notFound                       // 自动查找没找到
     case noCustomChosen                 // 选了“自定义”但没指定位置
     case notExecutable(String)          // path
@@ -374,7 +374,7 @@ final class PythonEnvironment {
 // MARK: - Choosing a location
 
 enum PythonChooser {
-    private enum Failure {
+    private enum Failure: Error {
         case noInterpreter
         case problem(PythonProblem)
     }
