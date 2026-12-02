@@ -6,7 +6,7 @@ Written 2026-12-02. Everything below assumes you work on a Mac (the Swift app, t
 
 - Repo: `im4saken/markdown-converter-macos` (fork of `unim1012-netizen/markdown-converter-macos`, kept as a fork on purpose; nothing is sent upstream unless you open a PR to it).
 - Branch `main` has everything: Swift UI, Share extension, localization (en / zh-Hans / zh-Hant), max-files limit, Python/markitdown environment check, three READMEs, release notes draft, new icon, credits and copyright lines. Latest commit when this was written: `9889b2d` or later.
-- Branch `swift-ui` is fully merged into `main` and can be deleted.
+- The `swift-ui` branch has been merged into `main` and deleted (local and remote); `main` is the only branch.
 - Design, implementation details and the full test checklist: [PLAN-SWIFT-UI.md](PLAN-SWIFT-UI.md). Release text: [RELEASE_NOTES-v1.0-swift-ui.md](RELEASE_NOTES-v1.0-swift-ui.md).
 - **The app does not bundle Python or markitdown.** This is stated in the READMEs, the release notes and the repo About box. Keep it that way unless you decide to build the optional bundled variant (see "Later").
 
@@ -56,7 +56,6 @@ Already verified on macOS 26 / Apple Silicon (zh-Hant system): build, universal 
 ## Housekeeping
 
 - **Commit author**: commit `e3b78f7` on `main` is authored `Hermes <hermes@local>`. Fixing it requires a force-push of `main`; leaving it is fine.
-- **Delete the merged branch** (optional): `git push origin --delete swift-ui`.
 - **Fork status**: you can ask GitHub Support to detach the fork if you want full independence. Irreversible; no rush.
 - **Icon**: artwork from Google Gemini; read its commercial-use terms yourself. The icon is credited in the READMEs. If the Dock or Finder shows an old icon, it's the icon cache (move the app or log out and in).
 - **The Linux machine used for editing**: `gh` is logged in there with a plain-text token (`~/.config/gh/hosts.yml`); run `gh auth logout` when done. Its local git identity was set to `im4saken <280051114+im4saken@users.noreply.github.com>`.
