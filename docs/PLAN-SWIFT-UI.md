@@ -90,7 +90,7 @@ Key points:
 | `Settings.swift` | `AppSettings` (max files) and the Settings window (max files + Python location) |
 | `Strings.swift` | All UI text through `NSLocalizedString` |
 
-**Window**: ~640×520, resizable (min 520×420). Top to bottom: drop zone; "Add Files…" + counter + "Clear List"; file table (file / status); output popup (+ path label + "Choose…" for a custom folder); status bar + "Start Conversion".
+**Window**: ~640×520, resizable (min 520×420). Top to bottom: environment line (+ "Fix in Settings…" when needed) with a **gear button** at the top right that opens Settings (tooltip "Settings…  ⌘,"); drop zone; "Add Files…" + counter + "Clear List"; file table (file / status); output popup (+ path label + "Choose…" for a custom folder); status bar + "Start Conversion".
 
 **File intake**
 - Extension whitelist (case-insensitive): `pdf docx pptx xlsx xls html csv txt epub`. Others are ignored and counted in the status bar.

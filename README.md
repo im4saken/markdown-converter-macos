@@ -90,7 +90,7 @@ cp icon/icon.icns /tmp/MarkdownConverter.app/Contents/Resources/
 
 界面语言跟随系统设置（简体中文 / 繁體中文 / English）；文字在 `swift/Strings.swift` 和 `swift/Resources/*.lproj/` 中，新增语言只需再加一个 `.lproj` 并在 `build.sh` 的 `CFBundleLocalizations` 里登记。
 
-1. 双击 **Markdown 转换器** 打开窗口
+1. 双击 **Markdown 转换器** 打开窗口（右上角的齿轮 ⚙︎ 是「设置」入口，快捷键 `⌘,`）
 2. 把文件或文件夹拖进虚线框，或点「添加文件…」（文件夹会递归收集支持的文件）
 3. 需要的话，在底部选择输出位置（默认保存在原文件旁边；自定义文件夹时所有结果放在同一个文件夹，重名自动加 `_1`、`_2`）
 4. 点「开始转换」，每个文件会显示 等待中 → 转换中 → ✓ / ✗；双击已转换的行可在 Finder 中显示结果。已转换或失败的文件再次拖入会重新排队（例如 `.md` 被删了），正在等待的重复文件会被忽略

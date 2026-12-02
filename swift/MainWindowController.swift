@@ -27,6 +27,7 @@ final class MainWindowController: NSObject, NSTableViewDataSource, NSTableViewDe
     private let countLabel = NSTextField(labelWithString: "")
     private let envLabel = NSTextField(labelWithString: S.envChecking)
     private let envButton = NSButton(title: S.envFixButton, target: nil, action: nil)
+    private let settingsButton = NSButton(title: "", target: nil, action: nil)
 
     var isRunning: Bool { run != nil }
 
@@ -89,6 +90,15 @@ final class MainWindowController: NSObject, NSTableViewDataSource, NSTableViewDe
         envButton.target = SettingsWindowController.shared
         envButton.action = #selector(SettingsWindowController.show)
         envButton.isHidden = true
+
+        // 右上角的齿轮：让用户知道有设置面板（⌘,）
+        let gear = NSImage(systemSymbolName: "gearshape", accessibilityDescription: S.settingsTitle)
+        settingsButton.image = gear
+        settingsButton.imagePosition = .imageOnly
+        settingsButton.isBordered = false
+        settingsButton.toolTip = S.menuSettings + "  ⌘,"
+        settingsButton.target = SettingsWindowController.shared
+        settingsButton.action = #selector(SettingsWindowController.show)
         countLabel.font = NSFont.systemFont(ofSize: NSFont.smallSystemFontSize)
         countLabel.textColor = .secondaryLabelColor
         statusLabel.lineBreakMode = .byTruncatingTail
@@ -119,7 +129,7 @@ final class MainWindowController: NSObject, NSTableViewDataSource, NSTableViewDe
 
         let all: [NSView] = [dropZone, addButton, clearButton, scroll, outputPopup,
                              outputLabel, chooseOutputButton, statusLabel, startButton, countLabel,
-                             envLabel, envButton]
+                             envLabel, envButton, settingsButton]
         for v in all {
             v.translatesAutoresizingMaskIntoConstraints = false
             content.addSubview(v)
@@ -131,9 +141,13 @@ final class MainWindowController: NSObject, NSTableViewDataSource, NSTableViewDe
             envLabel.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: m),
             envLabel.trailingAnchor.constraint(lessThanOrEqualTo: envButton.leadingAnchor, constant: -8),
             envButton.centerYAnchor.constraint(equalTo: envLabel.centerYAnchor),
-            envButton.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -m),
+            settingsButton.centerYAnchor.constraint(equalTo: envLabel.centerYAnchor),
+            settingsButton.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -m),
+            settingsButton.widthAnchor.constraint(equalToConstant: 24),
+            settingsButton.heightAnchor.constraint(equalToConstant: 24),
+            envButton.trailingAnchor.constraint(equalTo: settingsButton.leadingAnchor, constant: -8),
 
-            dropZone.topAnchor.constraint(equalTo: envButton.bottomAnchor, constant: 10),
+            dropZone.topAnchor.constraint(equalTo: settingsButton.bottomAnchor, constant: 8),
             dropZone.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: m),
             dropZone.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -m),
             dropZone.heightAnchor.constraint(equalToConstant: 110),
