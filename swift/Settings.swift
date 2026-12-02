@@ -3,7 +3,7 @@ import AppKit
 /// 用户设置（UserDefaults）。
 enum AppSettings {
     static let maxFilesKey = "MaxFilesPerBatch"
-    static let defaultMaxFiles = 100
+    static let defaultMaxFiles = 10
     static let minMaxFiles = 1
     static let maxMaxFiles = 1000
     /// 超过这个数，设置面板里显示“批量太大可能很慢”的提示
