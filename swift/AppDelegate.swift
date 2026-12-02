@@ -57,6 +57,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                  action: #selector(MainWindowController.choosePythonAction),
                                  keyEquivalent: "")
         py.target = c
+        let recheck = appMenu.addItem(withTitle: S.menuCheckPython,
+                                      action: #selector(MainWindowController.checkPythonAction),
+                                      keyEquivalent: "")
+        recheck.target = c
         appMenu.addItem(.separator())
         appMenu.addItem(withTitle: S.menuQuit,
                         action: #selector(NSApplication.terminate(_:)),

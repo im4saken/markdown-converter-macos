@@ -9,7 +9,7 @@ final class MainWindowController: NSObject, NSTableViewDataSource, NSTableViewDe
 
     private var run: ConversionRun?
     private var runItems: [FileItem] = []
-    private var starting = false
+    private var pendingRetryFailed: Bool?   // 等 Python 环境就绪后要开始的一轮（retryFailed 参数）
     private var restartAfterRun = false
     private var quitAlert: NSAlert?
     private var quitCompletion: ((Bool) -> Void)?
@@ -25,19 +25,21 @@ final class MainWindowController: NSObject, NSTableViewDataSource, NSTableViewDe
     private let chooseOutputButton = NSButton(title: S.chooseEllipsis, target: nil, action: nil)
     private let statusLabel = NSTextField(labelWithString: S.statusIdle)
     private let countLabel = NSTextField(labelWithString: "")
+    private let envLabel = NSTextField(labelWithString: S.envChecking)
+    private let envButton = NSButton(title: S.envFixButton, target: nil, action: nil)
 
-    var isRunning: Bool { run != nil || starting }
+    var isRunning: Bool { run != nil }
 
     override init() {
         window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 640, height: 520),
+            contentRect: NSRect(x: 0, y: 0, width: 640, height: 548),
             styleMask: [.titled, .closable, .miniaturizable, .resizable],
             backing: .buffered,
             defer: false
         )
         super.init()
         window.title = S.windowTitle
-        window.minSize = NSSize(width: 520, height: 420)
+        window.minSize = NSSize(width: 520, height: 450)
         window.isReleasedWhenClosed = false
         window.delegate = self
         buildUI()
@@ -46,6 +48,12 @@ final class MainWindowController: NSObject, NSTableViewDataSource, NSTableViewDe
         NotificationCenter.default.addObserver(forName: AppSettings.didChange, object: nil, queue: .main) { [weak self] _ in
             self?.updateButtons()
         }
+        NotificationCenter.default.addObserver(forName: PythonEnvironment.didChange, object: nil, queue: .main) { [weak self] _ in
+            self?.environmentChanged()
+        }
+        updateEnvironmentBar()
+        // 只在没有“上次通过检查的结果”时才真的启动 Python 去检查（见 PythonEnvironment）
+        PythonEnvironment.shared.check(forceFull: false)
     }
 
     // MARK: - UI
@@ -73,6 +81,14 @@ final class MainWindowController: NSObject, NSTableViewDataSource, NSTableViewDe
         outputLabel.lineBreakMode = .byTruncatingMiddle
         outputLabel.textColor = .secondaryLabelColor
         outputLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        envLabel.font = NSFont.systemFont(ofSize: NSFont.smallSystemFontSize)
+        envLabel.lineBreakMode = .byTruncatingMiddle
+        envLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        envButton.controlSize = .small
+        envButton.bezelStyle = .rounded
+        envButton.target = SettingsWindowController.shared
+        envButton.action = #selector(SettingsWindowController.show)
+        envButton.isHidden = true
         countLabel.font = NSFont.systemFont(ofSize: NSFont.smallSystemFontSize)
         countLabel.textColor = .secondaryLabelColor
         statusLabel.lineBreakMode = .byTruncatingTail
@@ -102,7 +118,8 @@ final class MainWindowController: NSObject, NSTableViewDataSource, NSTableViewDe
         scroll.borderType = .bezelBorder
 
         let all: [NSView] = [dropZone, addButton, clearButton, scroll, outputPopup,
-                             outputLabel, chooseOutputButton, statusLabel, startButton, countLabel]
+                             outputLabel, chooseOutputButton, statusLabel, startButton, countLabel,
+                             envLabel, envButton]
         for v in all {
             v.translatesAutoresizingMaskIntoConstraints = false
             content.addSubview(v)
@@ -110,7 +127,13 @@ final class MainWindowController: NSObject, NSTableViewDataSource, NSTableViewDe
 
         let m: CGFloat = 16
         NSLayoutConstraint.activate([
-            dropZone.topAnchor.constraint(equalTo: content.topAnchor, constant: m),
+            envLabel.topAnchor.constraint(equalTo: content.topAnchor, constant: 12),
+            envLabel.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: m),
+            envLabel.trailingAnchor.constraint(lessThanOrEqualTo: envButton.leadingAnchor, constant: -8),
+            envButton.centerYAnchor.constraint(equalTo: envLabel.centerYAnchor),
+            envButton.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -m),
+
+            dropZone.topAnchor.constraint(equalTo: envButton.bottomAnchor, constant: 10),
             dropZone.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: m),
             dropZone.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -m),
             dropZone.heightAnchor.constraint(equalToConstant: 110),
@@ -146,7 +169,7 @@ final class MainWindowController: NSObject, NSTableViewDataSource, NSTableViewDe
     }
 
     private func updateButtons() {
-        startButton.isEnabled = !isRunning && items.contains(where: { $0.needsConversion })
+        startButton.isEnabled = !isRunning && PythonEnvironment.shared.isOK && items.contains(where: { $0.needsConversion })
         clearButton.isEnabled = !isRunning && !items.isEmpty
 
         let limit = AppSettings.maxFiles
@@ -246,6 +269,7 @@ final class MainWindowController: NSObject, NSTableViewDataSource, NSTableViewDe
         guard !isRunning else { return }
         items.removeAll()
         itemsByKey.removeAll()
+        pendingRetryFailed = nil
         table.reloadData()
         setStatus(S.statusIdle)
         updateButtons()
@@ -283,40 +307,41 @@ final class MainWindowController: NSObject, NSTableViewDataSource, NSTableViewDe
         }
     }
 
-    // MARK: - Python selection
+    // MARK: - Python environment
 
     @objc func choosePythonAction() {
-        choosePython(completion: nil)
+        PythonChooser.choose(over: window)
     }
 
-    private func choosePython(completion: ((Bool) -> Void)?) {
-        let panel = NSOpenPanel()
-        panel.message = S.choosePythonPrompt
-        panel.canChooseFiles = true
-        panel.canChooseDirectories = false
-        panel.allowsMultipleSelection = false
-        panel.showsHiddenFiles = true
-        panel.directoryURL = URL(fileURLWithPath: NSHomeDirectory())
-        panel.beginSheetModal(for: window) { [weak self] resp in
-            guard let self = self else { return }
-            guard resp == .OK, let url = panel.url else {
-                completion?(false)
-                return
+    @objc func checkPythonAction() {
+        PythonEnvironment.shared.check(forceFull: true)
+    }
+
+    private func updateEnvironmentBar() {
+        let env = PythonEnvironment.shared
+        let summary = env.summary
+        envLabel.stringValue = summary.text
+        envLabel.toolTip = summary.text
+        switch summary.kind {
+        case .neutral: envLabel.textColor = .secondaryLabelColor
+        case .good: envLabel.textColor = .secondaryLabelColor // 正常时保持低调，只有出问题才醒目
+        case .bad: envLabel.textColor = .systemOrange
+        }
+        envButton.isHidden = !env.isFailed
+    }
+
+    private func environmentChanged() {
+        updateEnvironmentBar()
+        updateButtons()
+        let env = PythonEnvironment.shared
+        if env.isOK {
+            // 之前有文件在等 Python：现在可以开始了
+            if let retry = pendingRetryFailed {
+                pendingRetryFailed = nil
+                beginRun(retryFailed: retry)
             }
-            // 不要 resolve 符号链接：venv 里的 python 靠自身路径找到 site-packages
-            let path = url.path
-            DispatchQueue.global(qos: .userInitiated).async {
-                let ok = PythonLocator.works(path)
-                DispatchQueue.main.async {
-                    if ok {
-                        PythonLocator.save(path)
-                        self.showInfo(title: S.pythonSetTitle, body: path)
-                    } else {
-                        self.showInfo(title: S.pythonBadTitle, body: S.pythonBadBody)
-                    }
-                    completion?(ok)
-                }
-            }
+        } else if env.isFailed, pendingRetryFailed != nil {
+            setStatus(S.waitingForPython, warning: true)
         }
     }
 
@@ -328,21 +353,6 @@ final class MainWindowController: NSObject, NSTableViewDataSource, NSTableViewDe
         alert.beginSheetModal(for: window, completionHandler: nil)
     }
 
-    private func showPythonMissing() {
-        let alert = NSAlert()
-        alert.alertStyle = .warning
-        alert.messageText = S.pythonMissingTitle
-        alert.informativeText = S.pythonMissingBody
-        alert.addButton(withTitle: S.choosePythonButton)
-        alert.addButton(withTitle: S.ok)
-        alert.beginSheetModal(for: window) { [weak self] resp in
-            guard resp == .alertFirstButtonReturn, let self = self else { return }
-            self.choosePython { ok in
-                if ok { self.startConversion() }
-            }
-        }
-    }
-
     // MARK: - Conversion
 
     @objc func startConversion() {
@@ -352,33 +362,32 @@ final class MainWindowController: NSObject, NSTableViewDataSource, NSTableViewDe
     /// retryFailed=false：只转换新加入、还没处理过的文件（用于一轮结束后接着处理排队的文件）
     private func beginRun(retryFailed: Bool) {
         guard !isRunning else { return }
+        let env = PythonEnvironment.shared
+
+        // 上次检查通过的 Python 被删了 / 移走了？先重新检查
+        if let info = env.info, !FileManager.default.isExecutableFile(atPath: info.path) {
+            env.check(forceFull: true)
+        }
+        guard let info = env.info else {
+            // 环境还没就绪：先排队，就绪后（environmentChanged）自动开始
+            pendingRetryFailed = retryFailed
+            if env.isFailed {
+                env.check(forceFull: true) // 用户可能刚装好，再查一次
+                setStatus(S.waitingForPython, warning: true)
+            } else {
+                setStatus(S.statusFindingPython)
+            }
+            return
+        }
+
         let candidates = items.filter { retryFailed ? $0.needsConversion : isWaiting($0) }
         let todo = Array(candidates.prefix(AppSettings.maxFiles))
         guard !todo.isEmpty else { return }
-
-        starting = true
-        setStatus(S.statusFindingPython)
-        updateButtons()
-
-        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            let python = PythonLocator.resolve()
-            DispatchQueue.main.async {
-                guard let self = self else { return }
-                guard let python = python else {
-                    self.starting = false
-                    self.setStatus(S.statusIdle)
-                    self.updateButtons()
-                    self.showPythonMissing()
-                    return
-                }
-                self.launch(python: python, todo: todo)
-            }
-        }
+        launch(python: info.path, todo: todo)
     }
 
     private func launch(python: String, todo: [FileItem]) {
         guard let script = Bundle.main.path(forResource: "convert", ofType: "py") else {
-            starting = false
             setStatus(S.statusIdle)
             updateButtons()
             showInfo(title: S.scriptMissing, body: "")
@@ -395,15 +404,15 @@ final class MainWindowController: NSObject, NSTableViewDataSource, NSTableViewDe
         do {
             try r.start()
         } catch {
-            starting = false
             runItems = []
             setStatus(S.statusIdle)
             updateButtons()
+            // 很可能是 Python 路径失效了：让环境重新检查，界面会给出原因
+            PythonEnvironment.shared.check(forceFull: true)
             showInfo(title: String(format: S.launchFailedFormat, error.localizedDescription), body: "")
             return
         }
         run = r
-        starting = false
         setStatus(S.statusRunning)
         updateButtons()
     }

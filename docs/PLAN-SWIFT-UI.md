@@ -2,7 +2,7 @@
 
 > **Status (rev 3): code complete on branch `swift-ui`; first round of manual testing done.**
 > Tested on macOS 26 / Apple Silicon against the first implementation commit: clean compile with no Swift errors, universal binary, ad-hoc signed; icon drops (app closed and open), Chinese and space filenames, byte-identical output vs baseline, `--droplet-only`, Clear List, duplicate note, idle quit all pass.
-> **Not yet tested**: localization (zh-Hant, language switching), Share Sheet extension, max-files limit and Settings window, requeue-on-redrop and the new quit flow (added after that test round).
+> **Not yet tested**: localization (zh-Hant, language switching), Share Sheet extension, max-files limit and Settings window, requeue-on-redrop, the new quit flow, and the Python environment check / custom location (all added after that test round).
 > Baseline commit: `57439ad` (identical to upstream unim1012-netizen/markdown-converter-macos). Target repo: im4saken/markdown-converter-macos (this fork).
 
 ## 0. History
@@ -84,9 +84,10 @@ Key points:
 | `AppDelegate.swift` | Window creation, main menu (About, Settings… ⌘, , Choose Python…, File > Add Files ⌘O, Window), `application(_:open:)` with pending queue until launch finishes, quit confirmation while running |
 | `MainWindowController.swift` | Layout, table, buttons, output popup, counter, status bar, run orchestration |
 | `DropZoneView.swift` | Dashed drop target for files and folders |
-| `Converter.swift` | `PythonLocator` (discovery/validation) and `ConversionRun` (`Process`, protocol parser) |
+| `Environment.swift` | `PythonSettings` (auto/custom), `PythonLocator` (probe, discovery, selection → interpreter), `PythonEnvironment` (shared state + cache), `PythonChooser` (picker + validation) |
+| `Converter.swift` | `ConversionRun` (`Process`, protocol parser) |
 | `FileItem.swift` | `FileItem` model and `FileCollector` (whitelist, recursive folder walk) |
-| `Settings.swift` | `AppSettings` (max files) and the Settings window |
+| `Settings.swift` | `AppSettings` (max files) and the Settings window (max files + Python location) |
 | `Strings.swift` | All UI text through `NSLocalizedString` |
 
 **Window**: ~640×520, resizable (min 520×420). Top to bottom: drop zone; "Add Files…" + counter + "Clear List"; file table (file / status); output popup (+ path label + "Choose…" for a custom folder); status bar + "Start Conversion".
@@ -100,16 +101,13 @@ Key points:
 **Open events (icon drop, Open With, Share Sheet)**
 - Files are added to the list (same intake and limit rules) and auto-start. If a run is in progress, they queue and start when it ends (new files only; earlier failures are not retried automatically).
 
-**Python resolution** (first candidate that exists and passes `python -c "import markitdown"`):
-1. User override saved via "Choose Python…" (`UserDefaults`)
-2. `Resources/config.json` (local builds only)
-3. `~/.venvs/markitdown/bin/python`
-4. `~/.local/pipx/venvs/markitdown/bin/python`
-5. `~/Library/Application Support/pipx/venvs/markitdown/bin/python`
-6. `~/.local/share/uv/tools/markitdown/bin/python`
-7. `/opt/homebrew/bin/python3`, `/usr/local/bin/python3`
+**Python environment** (`Environment.swift`)
 
-`/usr/bin/python3` is deliberately not probed: without Command Line Tools it triggers the install popup. If nothing works, an alert shows the `pipx install "markitdown[pdf,docx,pptx,xlsx]"` hint and a "Choose Python…" button.
+- *Probe*: run the candidate with a small script that prints the Python version and `markitdown`'s version (no `-I`, so `pip --user` packages are visible; 30 s timeout). A candidate is usable if it runs, is Python ≥ 3.10 and imports `markitdown`. Failures are classified (not runnable / too old / no markitdown) and shown to the user.
+- *Modes* (`PythonSettings`): **Automatic** tries, in order, `Resources/config.json` (local builds only), `~/.venvs/markitdown/bin/python`, `~/.local/pipx/venvs/markitdown/bin/python`, `~/Library/Application Support/pipx/venvs/markitdown/bin/python`, `~/.local/share/uv/tools/markitdown/bin/python`, `/opt/homebrew/bin/python3`, `/usr/local/bin/python3`. If a Python is found but unusable, that reason is reported instead of a generic "not found". `/usr/bin/python3` is deliberately not probed (install-CLT popup). **Custom location** uses only the user's path and never silently falls back.
+- *Custom selection* (`PythonChooser`): the picker (starts in the home folder, hidden files shown) accepts a python executable, a virtual-environment folder (`bin/python[3]`), or the `markitdown` command (symlinks resolved, `#!` line read; also handles pip's long-path `#!/bin/sh … exec "…python"` form; `#!/usr/bin/env python3` is rejected as ambiguous). The selection is probed first and saved only if it passes.
+- *State* (`PythonEnvironment`, observed by the main window and Settings): `unknown / checking / ok / failed`. The last good result is persisted; **later launches reuse it without starting Python** (a first-launch-only check). A failed check is never remembered, so the next launch checks again. Changing settings forces a full check; returning to the app while in the failed state re-checks silently (e.g. after `pipx install`); a conversion start re-checks if the cached interpreter vanished.
+- *UI*: a line at the top of the main window (`✓ markitdown X · Python Y · path`, or an orange problem plus "Fix in Settings…"). Start is disabled until the environment is OK; files can still be queued, and files sent via icon/Share Sheet **auto-start once the environment becomes OK**. Settings has an Automatic / Custom radio pair, "Choose…", "Check Again" and "Copy Install Command". App menu: "Choose Python…", "Check Python Again".
 
 **Process handling**
 - `<python> convert.py --stream [--outdir DIR] -- <abs paths…>` with `PYTHONUNBUFFERED=1`, `PYTHONIOENCODING=utf-8`, and `/opt/homebrew/bin:/usr/local/bin` prepended to `PATH`.
@@ -181,7 +179,7 @@ GUI usage, Share Sheet steps, max-files setting, Python discovery order, Gatekee
 5. **Open events**: drop on the icon with the app closed and with it already open; "Open With"; folders on the icon.
 6. **Share Sheet**: after enabling the extension, Finder > Share > Markdown Converter with one file, several files, and a folder converts automatically; confirm the extension loads at all with an ad-hoc signature.
 7. **Limit**: default is 10; adding 15 files adds 10 and shows the orange warning; counter turns orange; converted files free their slots; lowering the limit below the list size runs the first N and reports the rest; Settings value persists across launches; value > 500 shows the hint.
-8. **Python**: no working Python → alert with the right text; "Choose Python…" fixes it; a release build on another machine finds Python without a baked path.
+8. **Python environment**: (a) fresh install with no markitdown → orange bar + "Fix in Settings…", Start disabled, icon-dropped files wait and auto-start after `pipx install` (return to the app to trigger the re-check); (b) second launch after a pass does not start Python (check with `ps`/Activity Monitor); (c) Custom location with each of: python executable, venv folder, `~/.local/bin/markitdown` shim, a folder with no Python, a Python < 3.10, a Python without markitdown → correct message and nothing saved on failure; (d) breaking a saved custom path shows the problem and does not fall back; (e) a release build on another machine finds Python without a baked path.
 9. **Error paths**: unsupported extension ignored and counted; a file markitdown rejects shows ✗ and the batch continues; quit mid-run asks for confirmation, stops the run and leaves no partial `.md`.
 10. **Legacy path**: `convert.py` without `--stream` is byte-identical to the baseline (already verified with a stub).
 
@@ -193,7 +191,7 @@ GUI usage, Share Sheet steps, max-files setting, Python discovery order, Gatekee
 
 ## 7. Risks and Open Items
 
-- **Added after the first test round, still unverified:** localization, Share Sheet extension (its link flags and signing are the least certain part), limit/Settings, requeue-on-redrop, non-blocking quit. The quit lingering issue was not reproduced reliably (conversions finish in under a second), so the fix is based on code analysis.
+- **Added after the first test round, still unverified:** localization, Share Sheet extension (its link flags and signing are the least certain part), limit/Settings, requeue-on-redrop, non-blocking quit, Python environment check and custom location. The quit lingering issue was not reproduced reliably (conversions finish in under a second), so the fix is based on code analysis.
 - **Share extension with ad-hoc signing** may not load on every macOS version; check `log stream --predicate 'process == "pkd"'`. A sandboxed extension launching the unsandboxed app with file URLs is assumed to work.
 - **Not notarized**: Gatekeeper friction for downloaded builds; notarization is a follow-up.
 - **Python environments**: the legacy droplet still bakes `__PYTHON_PATH__` at build time (pre-existing behavior).

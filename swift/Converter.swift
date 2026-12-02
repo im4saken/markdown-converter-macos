@@ -6,62 +6,6 @@ enum ConversionEvent {
     case failed(Int, String)
 }
 
-/// 在运行时查找装有 markitdown 的 Python（GUI 应用拿不到 shell 的 PATH，所以不能直接用 python3）。
-enum PythonLocator {
-    static let defaultsKey = "PythonPath"
-
-    static func candidates() -> [String] {
-        var list: [String] = []
-        if let saved = UserDefaults.standard.string(forKey: defaultsKey), !saved.isEmpty {
-            list.append(saved)
-        }
-        // 仅本地构建会带 config.json
-        if let cfg = Bundle.main.url(forResource: "config", withExtension: "json"),
-           let data = try? Data(contentsOf: cfg),
-           let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-           let p = obj["python"] as? String, !p.isEmpty {
-            list.append(p)
-        }
-        let home = NSHomeDirectory()
-        list += [
-            home + "/.venvs/markitdown/bin/python",
-            home + "/.local/pipx/venvs/markitdown/bin/python",
-            home + "/Library/Application Support/pipx/venvs/markitdown/bin/python",
-            home + "/.local/share/uv/tools/markitdown/bin/python",
-            "/opt/homebrew/bin/python3",
-            "/usr/local/bin/python3",
-        ]
-        return list
-    }
-
-    /// 可执行并且能 import markitdown。会阻塞，别在主线程调用。
-    static func works(_ path: String) -> Bool {
-        guard FileManager.default.isExecutableFile(atPath: path) else { return false }
-        let p = Process()
-        p.executableURL = URL(fileURLWithPath: path)
-        p.arguments = ["-c", "import markitdown"]
-        p.standardInput = FileHandle.nullDevice
-        p.standardOutput = FileHandle.nullDevice
-        p.standardError = FileHandle.nullDevice
-        do { try p.run() } catch { return false }
-        p.waitUntilExit()
-        return p.terminationStatus == 0
-    }
-
-    /// 会阻塞，别在主线程调用。
-    static func resolve() -> String? {
-        var seen = Set<String>()
-        for c in candidates() where seen.insert(c).inserted {
-            if works(c) { return c }
-        }
-        return nil
-    }
-
-    static func save(_ path: String) {
-        UserDefaults.standard.set(path, forKey: defaultsKey)
-    }
-}
-
 /// 启动一次 convert.py --stream，解析它的协议行。所有回调都在主线程。
 final class ConversionRun {
     var onEvent: ((ConversionEvent) -> Void)?

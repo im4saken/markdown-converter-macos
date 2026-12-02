@@ -117,12 +117,24 @@ cp icon/icon.icns /tmp/MarkdownConverter.app/Contents/Resources/
 - 超出上限的文件**不会加入列表**，底部状态栏用橙色提示“有 N 个文件未加入…”，已转换完成的文件不占名额，可以分几轮处理
 - 设置值超过 500 时，设置面板会提示“批量太大可能很慢，并占用较多内存”
 
-**Python 查找顺序**（找到第一个能 `import markitdown` 的）：菜单里「选择 Python…」设置的路径 → 构建时写入的 `config.json`（仅本地构建）→ `~/.venvs/markitdown` → pipx / uv 的 markitdown 环境 → `/opt/homebrew/bin/python3` → `/usr/local/bin/python3`。
-都找不到时会弹窗提示，可以手动选择。推荐用 pipx 安装：
+### markitdown / Python 环境
+
+应用本身**不包含** markitdown，它会调用一个已经装好 markitdown 的 Python（3.10+）。推荐用 pipx 安装：
 
 ```bash
 pipx install "markitdown[pdf,docx,pptx,xlsx]"
 ```
+
+- **启动检查**：窗口顶部一行显示当前环境，例如 `✓ markitdown 0.1.x · Python 3.12.x · /路径/python`。检查在后台进行，不会拖慢启动；**只有第一次（或上次检查失败、改了设置、该 Python 被删）才会真的启动 Python 去检查**，通过后会记住结果，以后启动不再检查。
+- **没找到 / 不能用**：顶部提示变橙色并出现「去设置…」按钮；此时仍可添加文件，「开始转换」暂时不可用，拖到图标上的文件会排队，**环境修好后自动开始**。回到应用窗口时会自动重新检查（比如刚在终端里装完）。
+- **自动模式**按顺序查找：构建时写入的 `config.json`（仅本地构建）→ `~/.venvs/markitdown` → pipx / uv 的 markitdown 环境 → `/opt/homebrew/bin/python3` → `/usr/local/bin/python3`。
+- **自定义位置**：菜单「设置…」（`⌘,`）里选「自定义位置」→「选择…」。可以选三种东西，应用会自己找出对应的 Python：
+  1. python 可执行文件
+  2. 虚拟环境文件夹（如 `~/.venvs/markitdown`、pipx 的 `venvs/markitdown`）
+  3. `markitdown` 命令本身（如 `~/.local/bin/markitdown`，会读取它的 `#!` 行）
+
+  选择后会立刻检查（能运行、版本 ≥ 3.10、能 `import markitdown`），不通过不会保存，并说明原因。自定义位置失效时**不会悄悄回退**到自动模式，而是提示并让你切换。
+- 设置面板里还有「重新检查」和「复制安装命令」；应用菜单里也有「选择 Python…」「重新检查 Python」。
 
 ### 首次打开下载的版本
 
