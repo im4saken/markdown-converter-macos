@@ -1,0 +1,475 @@
+import AppKit
+
+final class MainWindowController: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSWindowDelegate {
+    let window: NSWindow
+
+    private var items: [FileItem] = []
+    private var itemKeys = Set<String>()
+    private var outputDir: URL?
+
+    private var run: ConversionRun?
+    private var runItems: [FileItem] = []
+    private var starting = false
+    private var restartAfterRun = false
+
+    private let dropZone = DropZoneView()
+    private let table = NSTableView()
+    private let scroll = NSScrollView()
+    private let addButton = NSButton(title: S.addFiles, target: nil, action: nil)
+    private let clearButton = NSButton(title: S.clearList, target: nil, action: nil)
+    private let startButton = NSButton(title: S.start, target: nil, action: nil)
+    private let outputPopup = NSPopUpButton(frame: .zero, pullsDown: false)
+    private let outputLabel = NSTextField(labelWithString: "")
+    private let chooseOutputButton = NSButton(title: S.chooseEllipsis, target: nil, action: nil)
+    private let statusLabel = NSTextField(labelWithString: S.statusIdle)
+
+    var isRunning: Bool { run != nil || starting }
+
+    override init() {
+        window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 640, height: 520),
+            styleMask: [.titled, .closable, .miniaturizable, .resizable],
+            backing: .buffered,
+            defer: false
+        )
+        super.init()
+        window.title = S.windowTitle
+        window.minSize = NSSize(width: 520, height: 420)
+        window.isReleasedWhenClosed = false
+        window.delegate = self
+        buildUI()
+        window.center()
+        updateButtons()
+    }
+
+    // MARK: - UI
+
+    private func buildUI() {
+        guard let content = window.contentView else { return }
+
+        dropZone.onDrop = { [weak self] urls in self?.add(urls: urls, autoStart: false) }
+
+        addButton.target = self
+        addButton.action = #selector(addFiles)
+        clearButton.target = self
+        clearButton.action = #selector(clearList)
+        startButton.target = self
+        startButton.action = #selector(startConversion)
+        startButton.keyEquivalent = "\r"
+        chooseOutputButton.target = self
+        chooseOutputButton.action = #selector(chooseOutputFolder)
+        chooseOutputButton.isHidden = true
+
+        outputPopup.addItems(withTitles: [S.outputNextToSource, S.outputCustom])
+        outputPopup.target = self
+        outputPopup.action = #selector(outputModeChanged)
+
+        outputLabel.lineBreakMode = .byTruncatingMiddle
+        outputLabel.textColor = .secondaryLabelColor
+        outputLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        statusLabel.lineBreakMode = .byTruncatingTail
+        statusLabel.textColor = .secondaryLabelColor
+        statusLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+
+        let nameCol = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("name"))
+        nameCol.title = S.colFile
+        nameCol.width = 300
+        nameCol.minWidth = 120
+        let statusCol = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("status"))
+        statusCol.title = S.colStatus
+        statusCol.width = 260
+        statusCol.minWidth = 120
+        table.addTableColumn(nameCol)
+        table.addTableColumn(statusCol)
+        table.columnAutoresizingStyle = .uniformColumnAutoresizingStyle
+        table.usesAlternatingRowBackgroundColors = true
+        table.allowsMultipleSelection = true
+        table.dataSource = self
+        table.delegate = self
+        table.target = self
+        table.doubleAction = #selector(rowDoubleClicked)
+
+        scroll.documentView = table
+        scroll.hasVerticalScroller = true
+        scroll.borderType = .bezelBorder
+
+        let all: [NSView] = [dropZone, addButton, clearButton, scroll, outputPopup,
+                             outputLabel, chooseOutputButton, statusLabel, startButton]
+        for v in all {
+            v.translatesAutoresizingMaskIntoConstraints = false
+            content.addSubview(v)
+        }
+
+        let m: CGFloat = 16
+        NSLayoutConstraint.activate([
+            dropZone.topAnchor.constraint(equalTo: content.topAnchor, constant: m),
+            dropZone.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: m),
+            dropZone.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -m),
+            dropZone.heightAnchor.constraint(equalToConstant: 110),
+
+            addButton.topAnchor.constraint(equalTo: dropZone.bottomAnchor, constant: 10),
+            addButton.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: m),
+            clearButton.centerYAnchor.constraint(equalTo: addButton.centerYAnchor),
+            clearButton.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -m),
+
+            scroll.topAnchor.constraint(equalTo: addButton.bottomAnchor, constant: 10),
+            scroll.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: m),
+            scroll.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -m),
+            scroll.heightAnchor.constraint(greaterThanOrEqualToConstant: 120),
+
+            outputPopup.topAnchor.constraint(equalTo: scroll.bottomAnchor, constant: 10),
+            outputPopup.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: m),
+            outputLabel.centerYAnchor.constraint(equalTo: outputPopup.centerYAnchor),
+            outputLabel.leadingAnchor.constraint(equalTo: outputPopup.trailingAnchor, constant: 8),
+            chooseOutputButton.centerYAnchor.constraint(equalTo: outputPopup.centerYAnchor),
+            chooseOutputButton.leadingAnchor.constraint(equalTo: outputLabel.trailingAnchor, constant: 8),
+            chooseOutputButton.trailingAnchor.constraint(lessThanOrEqualTo: content.trailingAnchor, constant: -m),
+
+            startButton.topAnchor.constraint(equalTo: outputPopup.bottomAnchor, constant: 10),
+            startButton.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -m),
+            startButton.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -m),
+            statusLabel.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: m),
+            statusLabel.centerYAnchor.constraint(equalTo: startButton.centerYAnchor),
+            statusLabel.trailingAnchor.constraint(lessThanOrEqualTo: startButton.leadingAnchor, constant: -8),
+        ])
+    }
+
+    private func updateButtons() {
+        startButton.isEnabled = !isRunning && items.contains(where: { $0.needsConversion })
+        clearButton.isEnabled = !isRunning && !items.isEmpty
+    }
+
+    private func setStatus(_ text: String) {
+        statusLabel.stringValue = text
+    }
+
+    // MARK: - Adding files
+
+    /// 加入文件/文件夹。autoStart 用于拖到图标上 / 打开方式。
+    func add(urls: [URL], autoStart: Bool) {
+        let (files, ignored) = FileCollector.collect(urls)
+        var added = 0
+        var duplicates = 0
+        for f in files {
+            let item = FileItem(url: f)
+            if itemKeys.insert(item.key).inserted {
+                items.append(item)
+                added += 1
+            } else {
+                duplicates += 1
+            }
+        }
+        table.reloadData()
+        if !items.isEmpty { table.scrollRowToVisible(items.count - 1) }
+
+        if !isRunning {
+            var notes: [String] = []
+            if ignored > 0 { notes.append(String(format: S.ignoredFormat, ignored)) }
+            if duplicates > 0 { notes.append(String(format: S.alreadyListedFormat, duplicates)) }
+            if !notes.isEmpty { setStatus(notes.joined(separator: "；")) }
+        }
+        updateButtons()
+
+        if autoStart, added > 0 {
+            if isRunning {
+                restartAfterRun = true
+            } else {
+                beginRun(retryFailed: false)
+            }
+        }
+    }
+
+    @objc func addFiles() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = true
+        panel.allowsMultipleSelection = true
+        panel.beginSheetModal(for: window) { [weak self] resp in
+            guard resp == .OK else { return }
+            self?.add(urls: panel.urls, autoStart: false)
+        }
+    }
+
+    @objc private func clearList() {
+        guard !isRunning else { return }
+        items.removeAll()
+        itemKeys.removeAll()
+        table.reloadData()
+        setStatus(S.statusIdle)
+        updateButtons()
+    }
+
+    // MARK: - Output location
+
+    @objc private func outputModeChanged() {
+        if outputPopup.indexOfSelectedItem == 1 {
+            chooseOutputFolder()
+        } else {
+            outputDir = nil
+            outputLabel.stringValue = ""
+            chooseOutputButton.isHidden = true
+        }
+    }
+
+    @objc private func chooseOutputFolder() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.canCreateDirectories = true
+        panel.allowsMultipleSelection = false
+        panel.beginSheetModal(for: window) { [weak self] resp in
+            guard let self = self else { return }
+            if resp == .OK, let url = panel.url {
+                self.outputDir = url
+                self.outputLabel.stringValue = url.path
+                self.chooseOutputButton.isHidden = false
+            } else if self.outputDir == nil {
+                // 取消且之前没选过：回到默认
+                self.outputPopup.selectItem(at: 0)
+                self.chooseOutputButton.isHidden = true
+            }
+        }
+    }
+
+    // MARK: - Python selection
+
+    @objc func choosePythonAction() {
+        choosePython(completion: nil)
+    }
+
+    private func choosePython(completion: ((Bool) -> Void)?) {
+        let panel = NSOpenPanel()
+        panel.message = S.choosePythonPrompt
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = false
+        panel.showsHiddenFiles = true
+        panel.directoryURL = URL(fileURLWithPath: NSHomeDirectory())
+        panel.beginSheetModal(for: window) { [weak self] resp in
+            guard let self = self else { return }
+            guard resp == .OK, let url = panel.url else {
+                completion?(false)
+                return
+            }
+            // 不要 resolve 符号链接：venv 里的 python 靠自身路径找到 site-packages
+            let path = url.path
+            DispatchQueue.global(qos: .userInitiated).async {
+                let ok = PythonLocator.works(path)
+                DispatchQueue.main.async {
+                    if ok {
+                        PythonLocator.save(path)
+                        self.showInfo(title: S.pythonSetTitle, body: path)
+                    } else {
+                        self.showInfo(title: S.pythonBadTitle, body: S.pythonBadBody)
+                    }
+                    completion?(ok)
+                }
+            }
+        }
+    }
+
+    private func showInfo(title: String, body: String) {
+        let alert = NSAlert()
+        alert.messageText = title
+        alert.informativeText = body
+        alert.addButton(withTitle: S.ok)
+        alert.beginSheetModal(for: window, completionHandler: nil)
+    }
+
+    private func showPythonMissing() {
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = S.pythonMissingTitle
+        alert.informativeText = S.pythonMissingBody
+        alert.addButton(withTitle: S.choosePythonButton)
+        alert.addButton(withTitle: S.ok)
+        alert.beginSheetModal(for: window) { [weak self] resp in
+            guard resp == .alertFirstButtonReturn, let self = self else { return }
+            self.choosePython { ok in
+                if ok { self.startConversion() }
+            }
+        }
+    }
+
+    // MARK: - Conversion
+
+    @objc func startConversion() {
+        beginRun(retryFailed: true)
+    }
+
+    /// retryFailed=false：只转换新加入、还没处理过的文件（用于一轮结束后接着处理排队的文件）
+    private func beginRun(retryFailed: Bool) {
+        guard !isRunning else { return }
+        let todo = items.filter { retryFailed ? $0.needsConversion : isWaiting($0) }
+        guard !todo.isEmpty else { return }
+
+        starting = true
+        setStatus(S.statusFindingPython)
+        updateButtons()
+
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let python = PythonLocator.resolve()
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                guard let python = python else {
+                    self.starting = false
+                    self.setStatus(S.statusIdle)
+                    self.updateButtons()
+                    self.showPythonMissing()
+                    return
+                }
+                self.launch(python: python, todo: todo)
+            }
+        }
+    }
+
+    private func launch(python: String, todo: [FileItem]) {
+        guard let script = Bundle.main.path(forResource: "convert", ofType: "py") else {
+            starting = false
+            setStatus(S.statusIdle)
+            updateButtons()
+            showInfo(title: S.scriptMissing, body: "")
+            return
+        }
+
+        runItems = todo
+        for item in todo { item.status = .waiting }
+        table.reloadData()
+
+        let r = ConversionRun(python: python, script: script, files: todo.map { $0.url }, outdir: outputDir)
+        r.onEvent = { [weak self] event in self?.handle(event) }
+        r.onFinish = { [weak self] code, tail in self?.finished(code: code, stderrTail: tail) }
+        do {
+            try r.start()
+        } catch {
+            starting = false
+            runItems = []
+            setStatus(S.statusIdle)
+            updateButtons()
+            showInfo(title: String(format: S.launchFailedFormat, error.localizedDescription), body: "")
+            return
+        }
+        run = r
+        starting = false
+        setStatus(S.statusRunning)
+        updateButtons()
+    }
+
+    private func handle(_ event: ConversionEvent) {
+        let idx: Int
+        switch event {
+        case .started(let i), .succeeded(let i, _), .failed(let i, _): idx = i
+        }
+        guard runItems.indices.contains(idx) else { return }
+        let item = runItems[idx]
+        switch event {
+        case .started: item.status = .converting
+        case .succeeded(_, let out): item.status = .done(out)
+        case .failed(_, let msg): item.status = .failed(msg)
+        }
+        reload(item)
+    }
+
+    private func finished(code: Int32, stderrTail: String) {
+        run = nil
+        var ok = 0
+        var failed = 0
+        for item in runItems {
+            switch item.status {
+            case .waiting, .converting:
+                // 进程提前结束，没来得及处理
+                let why = stderrTail.isEmpty ? S.interrupted : stderrTail
+                item.status = .failed(why)
+                failed += 1
+            case .done: ok += 1
+            case .failed: failed += 1
+            }
+        }
+        runItems = []
+        table.reloadData()
+        setStatus(String(format: S.summaryFormat, ok, failed))
+        updateButtons()
+
+        if restartAfterRun {
+            restartAfterRun = false
+            beginRun(retryFailed: false)
+        }
+    }
+
+    private func isWaiting(_ item: FileItem) -> Bool {
+        if case .waiting = item.status { return true }
+        return false
+    }
+
+    private func reload(_ item: FileItem) {
+        guard let row = items.firstIndex(where: { $0 === item }) else { return }
+        table.reloadData(forRowIndexes: IndexSet(integer: row), columnIndexes: IndexSet(0..<table.numberOfColumns))
+    }
+
+    func terminateRun() {
+        run?.terminate()
+    }
+
+    // MARK: - Table
+
+    func numberOfRows(in tableView: NSTableView) -> Int {
+        items.count
+    }
+
+    func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
+        guard let col = tableColumn, items.indices.contains(row) else { return nil }
+        let item = items[row]
+
+        let cell: NSTableCellView
+        if let reused = tableView.makeView(withIdentifier: col.identifier, owner: self) as? NSTableCellView {
+            cell = reused
+        } else {
+            cell = NSTableCellView()
+            cell.identifier = col.identifier
+            let tf = NSTextField(labelWithString: "")
+            tf.translatesAutoresizingMaskIntoConstraints = false
+            tf.lineBreakMode = .byTruncatingMiddle
+            cell.addSubview(tf)
+            cell.textField = tf
+            NSLayoutConstraint.activate([
+                tf.leadingAnchor.constraint(equalTo: cell.leadingAnchor, constant: 4),
+                tf.trailingAnchor.constraint(equalTo: cell.trailingAnchor, constant: -4),
+                tf.centerYAnchor.constraint(equalTo: cell.centerYAnchor),
+            ])
+        }
+        guard let tf = cell.textField else { return cell }
+
+        if col.identifier.rawValue == "name" {
+            tf.stringValue = item.url.lastPathComponent
+            tf.textColor = .labelColor
+            tf.toolTip = item.url.path
+        } else {
+            switch item.status {
+            case .waiting:
+                tf.stringValue = S.waiting
+                tf.textColor = .secondaryLabelColor
+                tf.toolTip = nil
+            case .converting:
+                tf.stringValue = S.converting
+                tf.textColor = .labelColor
+                tf.toolTip = nil
+            case .done(let out):
+                tf.stringValue = String(format: S.doneFormat, out.lastPathComponent)
+                tf.textColor = .systemGreen
+                tf.toolTip = out.path
+            case .failed(let msg):
+                tf.stringValue = String(format: S.failedFormat, msg)
+                tf.textColor = .systemRed
+                tf.toolTip = msg
+            }
+        }
+        return cell
+    }
+
+    /// 双击已转换的行：在 Finder 里显示结果文件
+    @objc private func rowDoubleClicked() {
+        let row = table.clickedRow
+        guard items.indices.contains(row), case .done(let out) = items[row].status else { return }
+        NSWorkspace.shared.activateFileViewerSelecting([out])
+    }
+}

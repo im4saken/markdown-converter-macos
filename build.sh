@@ -1,66 +1,196 @@
 #!/bin/bash
 # ============================================================
-# Markdown Converter for macOS —— 一键构建脚本
-# 用法: ./build.sh
-# 产物: dist/Markdown 转换器.app
-# 依赖: macOS (osacompile/iconutil), Python 3.10+
+# Markdown Converter for macOS —— 构建脚本
+#
+# 用法:
+#   ./build.sh                 构建 Swift 图形界面版（本地构建：会写入 config.json）
+#   ./build.sh --release       同上，但不写 config.json（用于发布），并打包 zip
+#   ./build.sh --droplet-only  只构建旧的 AppleScript 拖放小应用（不需要 Swift）
+#
+# 产物: dist/Markdown 转换器.app   （--release 另有 dist/*.zip）
+# 依赖: macOS；Swift 版需要 Xcode Command Line Tools (xcode-select --install)
 # ============================================================
 set -euo pipefail
 
 APP_NAME="Markdown 转换器"
 OUT_DIR="dist"
+MIN_MACOS="12.0"
+BUNDLE_ID="com.local.markdown-converter"
+MODE="local"   # local | release | droplet
+
+for arg in "$@"; do
+  case "$arg" in
+    --release) MODE="release" ;;
+    --droplet-only) MODE="droplet" ;;
+    -h|--help) sed -n '2,12p' "$0"; exit 0 ;;
+    *) echo "未知参数: $arg" >&2; exit 2 ;;
+  esac
+done
+
 mkdir -p "$OUT_DIR"
-
-echo "==> 检查 Python 与 markitdown 依赖"
-
-PY_BIN="${PYTHON:-}"
-if [ -z "$PY_BIN" ]; then
-  if [ -x "$HOME/.venvs/markitdown/bin/python" ]; then
-    PY_BIN="$HOME/.venvs/markitdown/bin/python"
-  elif command -v python3 >/dev/null 2>&1; then
-    PY_BIN="$(command -v python3)"
-  else
-    echo "错误：未找到 python3，请先安装 Python 3.10+" >&2
-    exit 1
-  fi
-fi
-
-if ! "$PY_BIN" -c "import markitdown" >/dev/null 2>&1; then
-  echo "==> 未检测到 markitdown，正在安装（含 PDF / Word / PPT / Excel 支持）..."
-  "$PY_BIN" -m pip install --user "markitdown[pdf,docx,pptx,xlsx]"
-fi
-
-echo "==> 编译 AppleScript 拖放应用"
 APP_BUNDLE="$OUT_DIR/$APP_NAME.app"
-rm -rf "$APP_BUNDLE"
-TMP_AS="$OUT_DIR/main_tmp.applescript"
-# 把 AppleScript 中的 Python 路径占位符替换为实际路径
-sed "s|__PYTHON_PATH__|$PY_BIN|" main.applescript > "$TMP_AS"
-# osacompile 对含空格/中文的输出路径不稳定，先编译为无空格名再重命名
-osacompile -o "$OUT_DIR/MarkdownConverter.app" "$TMP_AS"
-rm -f "$TMP_AS"
-mv "$OUT_DIR/MarkdownConverter.app" "$APP_BUNDLE"
 
-echo "==> 组装资源（转换脚本 + 图标）"
-cp convert.py "$APP_BUNDLE/Contents/Resources/convert.py"
-cp icon/icon.icns "$APP_BUNDLE/Contents/Resources/icon.icns"
+# ------------------------------------------------------------
+# 选择 Python（droplet 需要把路径写进脚本；local 构建写进 config.json）
+# ------------------------------------------------------------
+select_python() {
+  echo "==> 检查 Python 与 markitdown 依赖"
+  PY_BIN="${PYTHON:-}"
+  if [ -z "$PY_BIN" ]; then
+    if [ -x "$HOME/.venvs/markitdown/bin/python" ]; then
+      PY_BIN="$HOME/.venvs/markitdown/bin/python"
+    elif command -v python3 >/dev/null 2>&1; then
+      PY_BIN="$(command -v python3)"
+    else
+      echo "错误：未找到 python3，请先安装 Python 3.10+" >&2
+      exit 1
+    fi
+  fi
 
-echo "==> 修正 Info.plist（图标 / 应用名 / Bundle ID）"
-python3 - "$APP_BUNDLE" <<'PY'
+  if ! "$PY_BIN" -c "import markitdown" >/dev/null 2>&1; then
+    echo "==> 未检测到 markitdown，正在安装（含 PDF / Word / PPT / Excel 支持）..."
+    "$PY_BIN" -m pip install --user "markitdown[pdf,docx,pptx,xlsx]"
+  fi
+}
+
+# ------------------------------------------------------------
+# 旧版：AppleScript 拖放小应用（行为与原来完全一致）
+# ------------------------------------------------------------
+build_droplet() {
+  select_python
+  echo "==> 编译 AppleScript 拖放应用"
+  rm -rf "$APP_BUNDLE"
+  local tmp_as="$OUT_DIR/main_tmp.applescript"
+  # 把 AppleScript 中的 Python 路径占位符替换为实际路径
+  sed "s|__PYTHON_PATH__|$PY_BIN|" main.applescript > "$tmp_as"
+  # osacompile 对含空格/中文的输出路径不稳定，先编译为无空格名再重命名
+  osacompile -o "$OUT_DIR/MarkdownConverter.app" "$tmp_as"
+  rm -f "$tmp_as"
+  mv "$OUT_DIR/MarkdownConverter.app" "$APP_BUNDLE"
+
+  echo "==> 组装资源（转换脚本 + 图标）"
+  cp convert.py "$APP_BUNDLE/Contents/Resources/convert.py"
+  cp icon/icon.icns "$APP_BUNDLE/Contents/Resources/icon.icns"
+
+  echo "==> 修正 Info.plist（图标 / 应用名 / Bundle ID）"
+  python3 - "$APP_BUNDLE" "$APP_NAME" "$BUNDLE_ID" <<'PY'
 import plistlib, sys
-p = sys.argv[1] + "/Contents/Info.plist"
+bundle, name, bid = sys.argv[1:4]
+p = bundle + "/Contents/Info.plist"
 with open(p, "rb") as f:
     d = plistlib.load(f)
 d["CFBundleIconFile"] = "icon"
 d["CFBundleIconName"] = "icon"
-d["CFBundleIdentifier"] = "com.local.markdown-converter"
-d["CFBundleName"] = "Markdown 转换器"
-d["CFBundleDisplayName"] = "Markdown 转换器"
+d["CFBundleIdentifier"] = bid
+d["CFBundleName"] = name
+d["CFBundleDisplayName"] = name
 with open(p, "wb") as f:
     plistlib.dump(d, f)
 print("  Info.plist OK")
 PY
 
-echo ""
-echo "✅ 构建完成：$APP_BUNDLE"
-echo "   把 PDF / Word / PPT / Excel 文件拖到图标上即可转换为 .md"
+  echo ""
+  echo "✅ 构建完成（拖放小应用）：$APP_BUNDLE"
+  echo "   把 PDF / Word / PPT / Excel 文件拖到图标上即可转换为 .md"
+}
+
+# ------------------------------------------------------------
+# 新版：Swift 图形界面（通用二进制 arm64 + x86_64）
+# ------------------------------------------------------------
+build_swift_app() {
+  if ! command -v swiftc >/dev/null 2>&1 || ! command -v lipo >/dev/null 2>&1; then
+    echo "错误：需要 Xcode Command Line Tools：xcode-select --install" >&2
+    echo "      （或者运行 ./build.sh --droplet-only 只构建拖放小应用）" >&2
+    exit 1
+  fi
+
+  if [ "$MODE" = "local" ]; then
+    select_python
+  fi
+
+  echo "==> 编译 Swift（arm64 + x86_64）"
+  local build_dir="build"
+  rm -rf "$build_dir"
+  mkdir -p "$build_dir"
+  for arch in arm64 x86_64; do
+    swiftc -O -swift-version 5 \
+      -target "$arch-apple-macos$MIN_MACOS" \
+      swift/*.swift -o "$build_dir/mc-$arch"
+  done
+
+  echo "==> 组装 .app"
+  rm -rf "$APP_BUNDLE"
+  mkdir -p "$APP_BUNDLE/Contents/MacOS" "$APP_BUNDLE/Contents/Resources"
+  lipo -create "$build_dir/mc-arm64" "$build_dir/mc-x86_64" \
+    -output "$APP_BUNDLE/Contents/MacOS/MarkdownConverter"
+  cp convert.py "$APP_BUNDLE/Contents/Resources/convert.py"
+  cp icon/icon.icns "$APP_BUNDLE/Contents/Resources/icon.icns"
+
+  if [ "$MODE" = "local" ]; then
+    echo "==> 写入 config.json（仅本地构建）"
+    python3 - "$APP_BUNDLE/Contents/Resources/config.json" "$PY_BIN" <<'PY'
+import json, sys
+with open(sys.argv[1], "w", encoding="utf-8") as f:
+    json.dump({"python": sys.argv[2]}, f, ensure_ascii=False)
+PY
+  fi
+
+  echo "==> 生成 Info.plist（含文档类型，Finder 才允许把文件拖到图标上）"
+  python3 - "$APP_BUNDLE" "$APP_NAME" "$BUNDLE_ID" "$MIN_MACOS" <<'PY'
+import plistlib, sys
+bundle, name, bid, min_os = sys.argv[1:5]
+exts = ["pdf", "docx", "pptx", "xlsx", "xls", "html", "csv", "txt", "epub"]
+d = {
+    "CFBundleExecutable": "MarkdownConverter",
+    "CFBundleIdentifier": bid,
+    "CFBundleName": name,
+    "CFBundleDisplayName": name,
+    "CFBundlePackageType": "APPL",
+    "CFBundleInfoDictionaryVersion": "6.0",
+    "CFBundleShortVersionString": "1.0",
+    "CFBundleVersion": "1",
+    "CFBundleIconFile": "icon",
+    "LSMinimumSystemVersion": min_os,
+    "NSHighResolutionCapable": True,
+    "NSPrincipalClass": "NSApplication",
+    "CFBundleDocumentTypes": [
+        {
+            "CFBundleTypeName": "Documents",
+            "CFBundleTypeRole": "Viewer",
+            "LSHandlerRank": "Alternate",
+            "CFBundleTypeExtensions": exts,
+        },
+        {
+            "CFBundleTypeName": "Folder",
+            "CFBundleTypeRole": "Viewer",
+            "LSHandlerRank": "Alternate",
+            "LSItemContentTypes": ["public.folder"],
+        },
+    ],
+}
+with open(bundle + "/Contents/Info.plist", "wb") as f:
+    plistlib.dump(d, f)
+print("  Info.plist OK")
+PY
+
+  echo "==> 临时签名（ad-hoc）"
+  codesign --force --deep --sign - "$APP_BUNDLE"
+
+  if [ "$MODE" = "release" ]; then
+    echo "==> 打包 zip"
+    local zip="$OUT_DIR/Markdown-Converter-macOS-universal.zip"
+    rm -f "$zip"
+    ditto -c -k --keepParent "$APP_BUNDLE" "$zip"
+    echo "   $zip"
+  fi
+
+  echo ""
+  echo "✅ 构建完成：$APP_BUNDLE"
+  echo "   双击打开窗口；也可以把文件拖到图标上自动转换"
+}
+
+if [ "$MODE" = "droplet" ]; then
+  build_droplet
+else
+  build_swift_app
+fi

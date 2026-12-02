@@ -1,6 +1,6 @@
 # Project Plan: Native Swift Frontend
 
-> Status: pending implementation (rev 2, after review). Baseline commit: `57439ad` (identical to upstream unim1012-netizen/markdown-converter-macos).
+> Status: implemented, awaiting manual testing on macOS (rev 2, after review). Baseline commit: `57439ad` (identical to upstream unim1012-netizen/markdown-converter-macos).
 > Target repo: im4saken/markdown-converter-macos (this fork).
 
 ## 0. Changes in rev 2
@@ -112,7 +112,8 @@ Split into small files, compiled together by `swiftc swift/*.swift`:
 2. `Resources/config.json` → `python` (present only in local builds)
 3. `~/.venvs/markitdown/bin/python`
 4. `~/.local/pipx/venvs/markitdown/bin/python`
-5. `/opt/homebrew/bin/python3`, `/usr/local/bin/python3`, `/usr/bin/python3`
+5. `~/Library/Application Support/pipx/venvs/markitdown/bin/python`, `~/.local/share/uv/tools/markitdown/bin/python`
+6. `/opt/homebrew/bin/python3`, `/usr/local/bin/python3` (`/usr/bin/python3` is deliberately **not** probed: without Command Line Tools it triggers the install-CLT popup)
 
 If none works: error dialog with the hint `pipx install "markitdown[pdf,docx,pptx,xlsx]"` and a "Choose Python…" button. GUI apps do not inherit the shell `PATH`, so no `python3` lookup via `PATH`.
 
@@ -136,7 +137,7 @@ ok<TAB><index><TAB><output .md abs path>            # success → UI "✓ conver
 fail<TAB><index><TAB><error message>                # failure → UI "✗ failed"
 ```
 
-Rules: flush after every line; replace `\t` and `\n` in error messages with spaces; the last line is today's summary `Done: X succeeded, Y failed` (printed in `--stream` mode too; Swift ignores it).
+Rules: flush after every line; replace `\t` and `\n` in error messages with spaces; the last line is today's summary line (`转换完成：成功 X 个，失败 Y 个`; in `--stream` mode only this first summary line is printed, not the per-file list; Swift ignores it).
 
 ### 4.4 ~~`main.applescript`~~ (removed in rev 2)
 

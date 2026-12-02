@@ -11,6 +11,7 @@
 - 同名文件自动加 `_1`、`_2` 后缀，**不会覆盖已有文件**
 - 支持一次拖入多个文件，逐个转换
 - 转换完成后弹窗汇报成功 / 失败数量
+- **图形界面（Swift）**：双击打开窗口，拖入文件 / 文件夹，逐文件显示状态，可选择输出文件夹
 
 ## 效果
 
@@ -18,15 +19,17 @@
 
 ## 环境要求
 
-- macOS（需要 `osacompile`、`iconutil`，系统自带）
-- Python 3.10+
+- macOS 12+
+- Python 3.10+，并已安装 markitdown（见下）
+- 构建 Swift 图形界面版需要 Xcode Command Line Tools：`xcode-select --install`
+  （没有的话可以用 `./build.sh --droplet-only` 只构建旧的拖放小应用）
 
 ## 🚀 一键安装
 
 **打开「终端」（按 `Command + 空格` 输入"终端"），把下面整段复制粘贴进去，回车即可自动完成安装：**
 
 ```bash
-git clone https://github.com/unim1012-netizen/markdown-converter-macos.git && cd markdown-converter-macos && ./build.sh && cp -R "dist/Markdown 转换器.app" /Applications/
+git clone https://github.com/im4saken/markdown-converter-macos.git && cd markdown-converter-macos && ./build.sh && cp -R "dist/Markdown 转换器.app" /Applications/
 ```
 
 安装完成后：
@@ -42,7 +45,7 @@ git clone https://github.com/unim1012-netizen/markdown-converter-macos.git && cd
 上面的一行命令等价于：
 
 ```bash
-git clone https://github.com/unim1012-netizen/markdown-converter-macos.git
+git clone https://github.com/im4saken/markdown-converter-macos.git
 cd markdown-converter-macos
 ./build.sh
 cp -R "dist/Markdown 转换器.app" /Applications/
@@ -69,7 +72,29 @@ cp convert.py /tmp/MarkdownConverter.app/Contents/Resources/
 cp icon/icon.icns /tmp/MarkdownConverter.app/Contents/Resources/
 ```
 
-## 使用
+## 图形界面用法
+
+1. 双击 **Markdown 转换器** 打开窗口
+2. 把文件或文件夹拖进虚线框，或点「添加文件…」（文件夹会递归收集支持的文件）
+3. 需要的话，在底部选择输出位置（默认保存在原文件旁边；自定义文件夹时所有结果放在同一个文件夹，重名自动加 `_1`、`_2`）
+4. 点「开始转换」，每个文件会显示 等待中 → 转换中 → ✓ / ✗；双击已转换的行可在 Finder 中显示结果
+5. 直接把文件拖到应用图标上（或「打开方式」）也可以：文件会加入列表并**自动开始转换**
+
+**Python 查找顺序**（找到第一个能 `import markitdown` 的）：菜单里「选择 Python…」设置的路径 → 构建时写入的 `config.json`（仅本地构建）→ `~/.venvs/markitdown` → pipx / uv 的 markitdown 环境 → `/opt/homebrew/bin/python3` → `/usr/local/bin/python3`。
+都找不到时会弹窗提示，可以手动选择。推荐用 pipx 安装：
+
+```bash
+pipx install "markitdown[pdf,docx,pptx,xlsx]"
+```
+
+### 首次打开下载的版本
+
+发布版使用临时（ad-hoc）签名，未经过 Apple 公证，首次打开会被 Gatekeeper 拦截：
+
+- 打开「系统设置 → 隐私与安全性」，在底部点「仍要打开」；或者
+- 终端执行：`xattr -dr com.apple.quarantine "/Applications/Markdown 转换器.app"`
+
+## 拖放小应用（旧版）用法
 
 1. 双击图标会显示使用说明
 2. 把一个或多个文件拖到图标上松手
@@ -89,9 +114,11 @@ cp icon/icon.icns /tmp/MarkdownConverter.app/Contents/Resources/
 
 ```
 .
-├── convert.py          # 核心转换脚本
-├── main.applescript    # 拖放应用源码（AppleScript）
-├── build.sh            # 一键构建脚本
+├── convert.py          # 核心转换脚本（--stream / --outdir）
+├── swift/              # Swift 图形界面（AppKit，无第三方依赖）
+├── main.applescript    # 旧版拖放应用源码（AppleScript，--droplet-only）
+├── docs/PLAN-SWIFT-UI.md  # 设计方案
+├── build.sh            # 构建脚本（--release / --droplet-only）
 ├── icon/
 │   ├── icon_1024.png   # 图标源文件（1024px）
 │   └── icon.icns       # 编译后的 macOS 图标
