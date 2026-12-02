@@ -22,6 +22,7 @@ Built on Microsoft's open-source [markitdown](https://github.com/microsoft/marki
 - Several files or whole folders at once (recursive), each with its own status: waiting / converting / ✓ / ✗
 - Settings can cap how many files are processed at a time (default 10), with an orange warning when exceeded
 - Send files from the Finder Share menu, by dropping on the icon, or with "Open With"
+- A live elapsed-time counter while converting; the summary line shows the total time (e.g. `Done: 3 succeeded, 0 failed; Time: 8.9 s`)
 - UI language follows the system: English / 繁體中文 / 简体中文
 - Universal binary (Apple Silicon + Intel)
 

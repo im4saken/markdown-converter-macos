@@ -443,11 +443,14 @@ final class MainWindowController: NSObject, NSTableViewDataSource, NSTableViewDe
         }
         run = r
         stopElapsedTimer()
-        elapsedTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+        // .common 模式：弹出“退出确认”之类的 sheet 时计时器也不暂停
+        let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
             guard let self = self, self.run != nil else { return }
             let st = self.runningStatus()
             self.setStatus(st.text, warning: st.warning)
         }
+        RunLoop.main.add(timer, forMode: .common)
+        elapsedTimer = timer
         let running = runningStatus()
         setStatus(running.text, warning: running.warning)
         updateButtons()
