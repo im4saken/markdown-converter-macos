@@ -10,6 +10,8 @@ Convert PDF, Word, PowerPoint, Excel, HTML and more into same-named Markdown (`.
 
 Built on Microsoft's open-source [markitdown](https://github.com/microsoft/markitdown): a Swift (AppKit) front-end plus a Python conversion script. No Terminal needed to use it.
 
+> ⚠️ **Python and markitdown are NOT included in this app.** It calls a Python 3.10+ on your Mac that already has markitdown installed. The easiest way: `pipx install "markitdown[pdf,docx,pptx,xlsx]"`. If none is found, the app says so at launch and in Settings. Details: [markitdown / Python environment](#markitdown--python-environment).
+
 > **Status**: the Swift app has been tested by hand on macOS 26 / Apple Silicon (system language Traditional Chinese): build, drop on icon, Chinese and spaced filenames, file limit, re-adding files, quit confirmation, Settings window, automatic Python detection, localization. **Not yet verified**: the live Finder Share menu (it must be enabled in System Settings first) and `./build.sh --release` packaging. Design and test checklist: [docs/PLAN-SWIFT-UI.md](docs/PLAN-SWIFT-UI.md).
 
 ## Features
@@ -30,7 +32,7 @@ Built on Microsoft's open-source [markitdown](https://github.com/microsoft/marki
 ## Requirements
 
 - macOS 12 or later
-- Python 3.10+ with markitdown installed (see below)
+- **Python 3.10+ with markitdown installed. You install these yourself; they are not bundled with the app** (see below)
 - Building the Swift app needs the Xcode Command Line Tools: `xcode-select --install`
   (without them you can still build the legacy droplet with `./build.sh --droplet-only`)
 

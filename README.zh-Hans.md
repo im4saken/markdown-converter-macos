@@ -10,6 +10,8 @@
 
 基于微软开源的 [markitdown](https://github.com/microsoft/markitdown)，Swift（AppKit）界面 + Python 转换脚本，无需打开终端。
 
+> ⚠️ **本应用不包含 Python 和 markitdown。** 它会调用你 Mac 上已安装 markitdown 的 Python 3.10+。最简单的安装方式：`pipx install "markitdown[pdf,docx,pptx,xlsx]"`。如果找不到，应用会在启动时和「设置」里提示。详见 [markitdown / Python 环境](#markitdown--python-环境)。
+
 > **状态**：Swift 图形界面已在 macOS 26 / Apple 芯片（系统语言 繁體中文）上手动测试通过：构建、拖到图标、中文与带空格文件名、文件数上限、重新加入、退出确认、设置面板、Python 环境自动检测、本地化。**尚未验证**：访达「分享」菜单的实机效果（需先在系统设置里启用）和 `./build.sh --release` 打包。设计与测试清单见 [docs/PLAN-SWIFT-UI.md](docs/PLAN-SWIFT-UI.md)。
 
 ## 功能
@@ -30,7 +32,7 @@
 ## 环境要求
 
 - macOS 12+
-- Python 3.10+，并已安装 markitdown（见下）
+- **Python 3.10+，并已安装 markitdown。这两者需要自行安装，并未随应用一起提供**（见下）
 - 构建 Swift 图形界面版需要 Xcode Command Line Tools：`xcode-select --install`
   （没有的话可以用 `./build.sh --droplet-only` 只构建旧的拖放小应用）
 

@@ -3,6 +3,8 @@
 A native macOS front-end for converting documents to Markdown with
 [markitdown](https://github.com/microsoft/markitdown).
 
+> **Python and markitdown are not included.** Install them yourself first (Python 3.10+, e.g. `pipx install "markitdown[pdf,docx,pptx,xlsx]"`). The app finds them automatically or lets you point to them in Settings.
+
 ## What's new
 - **Native window**: drop files or folders in, see per-file status (waiting / converting /
   ✓ / ✗), choose where output goes, double-click a result to reveal it in Finder.
@@ -45,6 +47,8 @@ Based on [unim1012-netizen/markdown-converter-macos](https://github.com/unim1012
 ---
 
 ## 繁體中文
+
+> **本應用程式不包含 Python 與 markitdown**，請先自行安裝（Python 3.10+，例如 `pipx install "markitdown[pdf,docx,pptx,xlsx]"`）。
 - **原生視窗**：拖入檔案或資料夾，逐一顯示每個檔案的狀態，可選擇輸出位置。
 - **不開視窗也能傳送檔案**：拖到圖示上、「打開方式」，或 Finder →「分享」→ Markdown 轉換器，
   檔案會自動加入並開始轉換。
