@@ -9,6 +9,7 @@ final class MainWindowController: NSObject, NSTableViewDataSource, NSTableViewDe
 
     private var run: ConversionRun?
     private var runStartedAt: Date?
+    private var elapsedTimer: Timer?
     private var runItems: [FileItem] = []
     private var pendingRetryFailed: Bool?   // 等 Python 环境就绪后要开始的一轮（retryFailed 参数）
     private var restartAfterRun = false
@@ -264,7 +265,7 @@ final class MainWindowController: NSObject, NSTableViewDataSource, NSTableViewDe
             carriedIgnored += ignored
         }
         if isRunning {
-            setStatus(statusWithCarriedNotes(S.statusRunning).text, warning: carriedOverLimit > 0)
+            setStatus(runningStatus().text, warning: carriedOverLimit > 0)
         } else if !notes.isEmpty {
             setStatus(notes.joined(separator: S.noteSeparator), warning: overLimit > 0)
         }
@@ -441,7 +442,13 @@ final class MainWindowController: NSObject, NSTableViewDataSource, NSTableViewDe
             return
         }
         run = r
-        let running = statusWithCarriedNotes(S.statusRunning)
+        stopElapsedTimer()
+        elapsedTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+            guard let self = self, self.run != nil else { return }
+            let st = self.runningStatus()
+            self.setStatus(st.text, warning: st.warning)
+        }
+        let running = runningStatus()
         setStatus(running.text, warning: running.warning)
         updateButtons()
     }
@@ -463,6 +470,19 @@ final class MainWindowController: NSObject, NSTableViewDataSource, NSTableViewDe
         reload(item)
     }
 
+    private func runningStatus() -> (text: String, warning: Bool) {
+        var base = S.statusRunning
+        if let t0 = runStartedAt {
+            base += S.noteSeparator + String(format: S.elapsedFormat, Self.formatElapsed(Date().timeIntervalSince(t0)))
+        }
+        return statusWithCarriedNotes(base)
+    }
+
+    private func stopElapsedTimer() {
+        elapsedTimer?.invalidate()
+        elapsedTimer = nil
+    }
+
     private static func formatElapsed(_ t: TimeInterval) -> String {
         if t < 60 { return String(format: "%.1f s", t) }
         let m = Int(t) / 60, sec = Int(t) % 60
@@ -471,6 +491,7 @@ final class MainWindowController: NSObject, NSTableViewDataSource, NSTableViewDe
 
     private func finished(code: Int32, stderrTail: String) {
         run = nil
+        stopElapsedTimer()
         // 用户正在确认“退出”的时候转换已经自己结束了：没有可中止的东西，直接退出
         if let alert = quitAlert {
             if window.attachedSheet === alert.window {
