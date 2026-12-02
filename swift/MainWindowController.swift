@@ -4,13 +4,15 @@ final class MainWindowController: NSObject, NSTableViewDataSource, NSTableViewDe
     let window: NSWindow
 
     private var items: [FileItem] = []
-    private var itemKeys = Set<String>()
+    private var itemsByKey = [String: FileItem]()
     private var outputDir: URL?
 
     private var run: ConversionRun?
     private var runItems: [FileItem] = []
     private var starting = false
     private var restartAfterRun = false
+    private var quitAlert: NSAlert?
+    private var quitCompletion: ((Bool) -> Void)?
 
     private let dropZone = DropZoneView()
     private let table = NSTableView()
@@ -178,10 +180,28 @@ final class MainWindowController: NSObject, NSTableViewDataSource, NSTableViewDe
         var overLimit = 0
         for f in files {
             let item = FileItem(url: f)
-            if itemKeys.contains(item.key) {
-                duplicates += 1
+            if let existing = itemsByKey[item.key] {
+                // 已转换完成或上次失败的文件再次送进来：视为“请再转一次”（比如 .md 被删了）。
+                // 正在本轮处理的、还在等待的，仍算重复。
+                let inCurrentRun = runItems.contains { $0 === existing }
+                if inCurrentRun {
+                    duplicates += 1
+                } else if isFailed(existing) {
+                    existing.status = .waiting // 失败的本来就占着名额
+                    added += 1
+                } else if isDone(existing) {
+                    if room > 0 {
+                        existing.status = .waiting
+                        room -= 1
+                        added += 1
+                    } else {
+                        overLimit += 1
+                    }
+                } else {
+                    duplicates += 1
+                }
             } else if room > 0 {
-                itemKeys.insert(item.key)
+                itemsByKey[item.key] = item
                 items.append(item)
                 room -= 1
                 added += 1
@@ -225,7 +245,7 @@ final class MainWindowController: NSObject, NSTableViewDataSource, NSTableViewDe
     @objc private func clearList() {
         guard !isRunning else { return }
         items.removeAll()
-        itemKeys.removeAll()
+        itemsByKey.removeAll()
         table.reloadData()
         setStatus(S.statusIdle)
         updateButtons()
@@ -407,6 +427,14 @@ final class MainWindowController: NSObject, NSTableViewDataSource, NSTableViewDe
 
     private func finished(code: Int32, stderrTail: String) {
         run = nil
+        // 用户正在确认“退出”的时候转换已经自己结束了：没有可中止的东西，直接退出
+        if let alert = quitAlert {
+            if window.attachedSheet === alert.window {
+                window.endSheet(alert.window, returnCode: .alertFirstButtonReturn)
+            } else {
+                NSApp.stopModal(withCode: .alertFirstButtonReturn) // 窗口已关闭时的 runModal 分支
+            }
+        }
         var ok = 0
         var failed = 0
         for item in runItems {
@@ -436,6 +464,16 @@ final class MainWindowController: NSObject, NSTableViewDataSource, NSTableViewDe
         }
     }
 
+    private func isDone(_ item: FileItem) -> Bool {
+        if case .done = item.status { return true }
+        return false
+    }
+
+    private func isFailed(_ item: FileItem) -> Bool {
+        if case .failed = item.status { return true }
+        return false
+    }
+
     private func isWaiting(_ item: FileItem) -> Bool {
         if case .waiting = item.status { return true }
         return false
@@ -448,6 +486,38 @@ final class MainWindowController: NSObject, NSTableViewDataSource, NSTableViewDe
 
     func terminateRun() {
         run?.terminate()
+    }
+
+    /// 转换进行中收到退出请求：把窗口带到前面，用 sheet 非阻塞地确认。
+    /// 如果等待期间转换自己结束了，直接放行退出（见 finished）。
+    func confirmQuit(completion: @escaping (Bool) -> Void) {
+        guard quitCompletion == nil else { return } // 已经在确认中
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = S.quitWhileRunningTitle
+        alert.informativeText = S.quitWhileRunningBody
+        alert.addButton(withTitle: S.quit)
+        alert.addButton(withTitle: S.cancel)
+        quitAlert = alert
+        quitCompletion = completion
+
+        let finish: (NSApplication.ModalResponse) -> Void = { [weak self] resp in
+            guard let self = self, let done = self.quitCompletion else { return }
+            self.quitCompletion = nil
+            self.quitAlert = nil
+            let quit = resp == .alertFirstButtonReturn
+            if quit { self.terminateRun() }
+            done(quit)
+        }
+
+        NSApp.activate(ignoringOtherApps: true)
+        if window.isVisible {
+            window.makeKeyAndOrderFront(nil)
+            alert.beginSheetModal(for: window, completionHandler: finish)
+        } else {
+            // 窗口已经关了（点关闭按钮触发的退出），没法挂 sheet
+            finish(alert.runModal())
+        }
     }
 
     // MARK: - Table

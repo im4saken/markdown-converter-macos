@@ -47,9 +47,22 @@ select_python() {
     fi
   fi
 
+  PY_HAS_MARKITDOWN=1
   if ! "$PY_BIN" -c "import markitdown" >/dev/null 2>&1; then
     echo "==> 未检测到 markitdown，正在安装（含 PDF / Word / PPT / Excel 支持）..."
-    "$PY_BIN" -m pip install --user "markitdown[pdf,docx,pptx,xlsx]"
+    if ! "$PY_BIN" -m pip install --user "markitdown[pdf,docx,pptx,xlsx]"; then
+      PY_HAS_MARKITDOWN=0
+      if [ "$MODE" = "droplet" ]; then
+        # 旧版 droplet 把 Python 路径写死在脚本里，装不上就没法用
+        echo "错误：无法为 $PY_BIN 安装 markitdown。" >&2
+        echo "      请改用已装好的环境，例如：PYTHON=~/.local/pipx/venvs/markitdown/bin/python ./build.sh --droplet-only" >&2
+        exit 1
+      fi
+      # Swift 版会在运行时自己查找 markitdown，所以这里只警告
+      echo "警告：无法为 $PY_BIN 安装 markitdown（Homebrew/系统 Python 通常禁止 pip --user）。" >&2
+      echo "      继续构建：应用运行时会自动查找 pipx / venv 里的 markitdown，也可在 app 里「选择 Python…」。" >&2
+      echo "      推荐先安装：pipx install \"markitdown[pdf,docx,pptx,xlsx]\"" >&2
+    fi
   fi
 }
 
@@ -179,7 +192,7 @@ build_swift_app() {
   # 界面语言跟随系统：en / zh-Hans / zh-Hant
   cp -R swift/Resources/*.lproj "$APP_BUNDLE/Contents/Resources/"
 
-  if [ "$MODE" = "local" ]; then
+  if [ "$MODE" = "local" ] && [ "${PY_HAS_MARKITDOWN:-0}" = "1" ]; then
     echo "==> 写入 config.json（仅本地构建）"
     python3 - "$APP_BUNDLE/Contents/Resources/config.json" "$PY_BIN" <<'PY'
 import json, sys

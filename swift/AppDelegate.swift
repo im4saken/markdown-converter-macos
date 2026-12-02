@@ -28,21 +28,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-        true
-    }
-
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         guard let c = controller, c.isRunning else { return .terminateNow }
-        let alert = NSAlert()
-        alert.alertStyle = .warning
-        alert.messageText = S.quitWhileRunningTitle
-        alert.informativeText = S.quitWhileRunningBody
-        alert.addButton(withTitle: S.quit)
-        alert.addButton(withTitle: S.cancel)
-        guard alert.runModal() == .alertFirstButtonReturn else { return .terminateCancel }
-        c.terminateRun()
-        return .terminateNow
+        // 不能用阻塞的 runModal：退出请求来自 AppleScript / 后台时，对话框可能藏在别的窗口后面，
+        // 应用就一直卡在“等待回答”。改成非阻塞确认，并在转换提前结束时自动放行。
+        c.confirmQuit { shouldQuit in
+            NSApp.reply(toApplicationShouldTerminate: shouldQuit)
+        }
+        return .terminateLater
     }
 
     private func buildMenu(target c: MainWindowController) {

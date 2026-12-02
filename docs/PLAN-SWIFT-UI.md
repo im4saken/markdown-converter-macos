@@ -1,7 +1,8 @@
 # Project Plan: Native Swift Frontend
 
-> **Status (rev 3): code complete on branch `swift-ui`, not yet compiled or tested on macOS.**
-> Only `convert.py` has been tested (against a stub `markitdown`, diffed with the baseline). Everything Swift/`build.sh`-related is written but unverified: expect a few compile or packaging fixes on the first Mac build.
+> **Status (rev 3): code complete on branch `swift-ui`; first round of manual testing done.**
+> Tested on macOS 26 / Apple Silicon against the first implementation commit: clean compile with no Swift errors, universal binary, ad-hoc signed; icon drops (app closed and open), Chinese and space filenames, byte-identical output vs baseline, `--droplet-only`, Clear List, duplicate note, idle quit all pass.
+> **Not yet tested**: localization (zh-Hant, language switching), Share Sheet extension, max-files limit and Settings window, requeue-on-redrop and the new quit flow (added after that test round).
 > Baseline commit: `57439ad` (identical to upstream unim1012-netizen/markdown-converter-macos). Target repo: im4saken/markdown-converter-macos (this fork).
 
 ## 0. History
@@ -93,7 +94,7 @@ Key points:
 **File intake**
 - Extension whitelist (case-insensitive): `pdf docx pptx xlsx xls html csv txt epub`. Others are ignored and counted in the status bar.
 - Directories (dropped, chosen, or shared) are walked recursively; hidden files and package contents are skipped; symlinked folders are not followed.
-- De-duplicated on the standardized path.
+- De-duplicated on the standardized path. Re-adding a file that is **done or failed** requeues it (e.g. its `.md` was deleted); a file that is waiting or in the current run is a duplicate and ignored. A requeued *done* file takes a slot under the limit; a failed one already holds one.
 - Custom output folder: results are **flattened** into it; collisions are suffixed.
 
 **Open events (icon drop, Open With, Share Sheet)**
@@ -114,7 +115,7 @@ Key points:
 - `<python> convert.py --stream [--outdir DIR] -- <abs paths…>` with `PYTHONUNBUFFERED=1`, `PYTHONIOENCODING=utf-8`, and `/opt/homebrew/bin:/usr/local/bin` prepended to `PATH`.
 - stdout parsed line by line; stderr drained on its own handler (no pipe deadlock); finish fires only after stdout EOF, stderr EOF and process exit.
 - Rows left unfinished after an abnormal exit are marked failed with the last stderr line.
-- Quit while running: confirmation, then `terminate()`; atomic writes leave no partial `.md`.
+- Quit while running: **non-blocking** confirmation (`.terminateLater` + sheet on the window, app activated first; `runModal` only if the window is already closed), then `terminate()`. If the run finishes while the confirmation is open, the quit proceeds automatically. Atomic writes leave no partial `.md`. (A blocking `runModal` was replaced after a test showed a quit sent via AppleScript could leave a hidden dialog and a lingering process.)
 - Double-clicking a finished row reveals the output in Finder.
 
 ### 4.3 Streaming protocol (stdout, tab-separated)
@@ -158,7 +159,7 @@ Final line: the summary (`转换完成：成功 X 个，失败 Y 个`); Swift ig
 
 | Invocation | Result |
 |---|---|
-| `./build.sh` | Swift app, **local build**: selects/installs Python+markitdown and writes `config.json` |
+| `./build.sh` | Swift app, **local build**: selects Python and tries `pip install --user markitdown` if missing; a failed install (Homebrew/PEP 668) is only a **warning** (runtime discovery finds markitdown later) and `config.json` is then not written. Droplet mode keeps the failure fatal |
 | `./build.sh --release` | Swift app without `config.json`, plus `dist/Markdown-Converter-macOS-universal.zip` (`ditto`) |
 | `./build.sh --droplet-only` | Legacy AppleScript droplet, behavior unchanged, no Swift needed |
 
@@ -192,7 +193,7 @@ GUI usage, Share Sheet steps, max-files setting, Python discovery order, Gatekee
 
 ## 7. Risks and Open Items
 
-- **Nothing Swift has been compiled yet.** Expect small compile errors; the extension link flags are the least certain part.
+- **Added after the first test round, still unverified:** localization, Share Sheet extension (its link flags and signing are the least certain part), limit/Settings, requeue-on-redrop, non-blocking quit. The quit lingering issue was not reproduced reliably (conversions finish in under a second), so the fix is based on code analysis.
 - **Share extension with ad-hoc signing** may not load on every macOS version; check `log stream --predicate 'process == "pkd"'`. A sandboxed extension launching the unsandboxed app with file URLs is assumed to work.
 - **Not notarized**: Gatekeeper friction for downloaded builds; notarization is a follow-up.
 - **Python environments**: the legacy droplet still bakes `__PYTHON_PATH__` at build time (pre-existing behavior).

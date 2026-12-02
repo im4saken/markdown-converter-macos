@@ -47,6 +47,7 @@ git clone https://github.com/im4saken/markdown-converter-macos.git && cd markdow
 3. 转换好的同名 `.md` 文件自动出现在原文件旁边（或你选的输出文件夹）
 
 > 构建时如果本机 Python 还没有 `markitdown`，`build.sh` 会自动安装（含 PDF / Word / PPT / Excel 支持），需要 1-3 分钟，请耐心等待。
+> 如果自动安装失败（Homebrew / 系统 Python 通常禁止 `pip --user`），Swift 版仍会继续构建：应用运行时会自己查找 pipx / venv 里的 markitdown。推荐先 `pipx install "markitdown[pdf,docx,pptx,xlsx]"`；也可以 `PYTHON=<已装好 markitdown 的 python> ./build.sh` 指定。旧版 `--droplet-only` 需要路径写死，所以安装失败会直接报错。
 > 构建 Swift 版本需要 Xcode Command Line Tools；没有的话见下面的 `--droplet-only`。
 
 ## 构建说明（分步）
@@ -92,7 +93,7 @@ cp icon/icon.icns /tmp/MarkdownConverter.app/Contents/Resources/
 1. 双击 **Markdown 转换器** 打开窗口
 2. 把文件或文件夹拖进虚线框，或点「添加文件…」（文件夹会递归收集支持的文件）
 3. 需要的话，在底部选择输出位置（默认保存在原文件旁边；自定义文件夹时所有结果放在同一个文件夹，重名自动加 `_1`、`_2`）
-4. 点「开始转换」，每个文件会显示 等待中 → 转换中 → ✓ / ✗；双击已转换的行可在 Finder 中显示结果
+4. 点「开始转换」，每个文件会显示 等待中 → 转换中 → ✓ / ✗；双击已转换的行可在 Finder 中显示结果。已转换或失败的文件再次拖入会重新排队（例如 `.md` 被删了），正在等待的重复文件会被忽略
 5. 直接把文件拖到应用图标上（或「打开方式」）也可以：文件会加入列表并**自动开始转换**
 
 ### 分享菜单（Share Sheet）
