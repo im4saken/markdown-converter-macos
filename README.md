@@ -74,7 +74,7 @@ cp icon/icon.icns /tmp/MarkdownConverter.app/Contents/Resources/
 
 ## 图形界面用法
 
-界面语言跟随系统设置（简体中文 / English）；文字在 `swift/Strings.swift` 和 `swift/Resources/*.lproj/` 中，新增语言只需再加一个 `.lproj` 并在 `build.sh` 的 `CFBundleLocalizations` 里登记。
+界面语言跟随系统设置（简体中文 / 繁體中文 / English）；文字在 `swift/Strings.swift` 和 `swift/Resources/*.lproj/` 中，新增语言只需再加一个 `.lproj` 并在 `build.sh` 的 `CFBundleLocalizations` 里登记。
 
 1. 双击 **Markdown 转换器** 打开窗口
 2. 把文件或文件夹拖进虚线框，或点「添加文件…」（文件夹会递归收集支持的文件）

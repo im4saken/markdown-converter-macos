@@ -125,7 +125,7 @@ build_swift_app() {
     -output "$APP_BUNDLE/Contents/MacOS/MarkdownConverter"
   cp convert.py "$APP_BUNDLE/Contents/Resources/convert.py"
   cp icon/icon.icns "$APP_BUNDLE/Contents/Resources/icon.icns"
-  # 界面语言跟随系统：en / zh-Hans
+  # 界面语言跟随系统：en / zh-Hans / zh-Hant
   cp -R swift/Resources/*.lproj "$APP_BUNDLE/Contents/Resources/"
 
   if [ "$MODE" = "local" ]; then
@@ -145,7 +145,7 @@ exts = ["pdf", "docx", "pptx", "xlsx", "xls", "html", "csv", "txt", "epub"]
 d = {
     "CFBundleExecutable": "MarkdownConverter",
     "CFBundleDevelopmentRegion": "en",
-    "CFBundleLocalizations": ["en", "zh-Hans"],
+    "CFBundleLocalizations": ["en", "zh-Hans", "zh-Hant"],
     "CFBundleIdentifier": bid,
     "CFBundleName": name,
     "CFBundleDisplayName": name,
