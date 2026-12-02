@@ -95,6 +95,57 @@ PY
 }
 
 # ------------------------------------------------------------
+# 分享菜单扩展（.appex）：访达里右键 → 分享 → Markdown 转换器
+# ------------------------------------------------------------
+build_share_extension() {
+  echo "==> 编译分享扩展"
+  local build_dir="build"
+  local appex="$APP_BUNDLE/Contents/PlugIns/MarkdownConverterShare.appex"
+  for arch in arm64 x86_64; do
+    swiftc -O -swift-version 5 -parse-as-library -application-extension \
+      -module-name MarkdownConverterShare \
+      -target "$arch-apple-macos$MIN_MACOS" \
+      -Xlinker -e -Xlinker _NSExtensionMain \
+      share-extension/ShareViewController.swift -o "$build_dir/share-$arch"
+  done
+
+  mkdir -p "$appex/Contents/MacOS" "$appex/Contents/Resources"
+  lipo -create "$build_dir/share-arm64" "$build_dir/share-x86_64" \
+    -output "$appex/Contents/MacOS/MarkdownConverterShare"
+  cp -R share-extension/Resources/*.lproj "$appex/Contents/Resources/"
+
+  python3 - "$appex" "$BUNDLE_ID" "$MIN_MACOS" <<'PY'
+import plistlib, sys
+appex, bid, min_os = sys.argv[1:4]
+d = {
+    "CFBundleExecutable": "MarkdownConverterShare",
+    "CFBundleIdentifier": bid + ".share",
+    "CFBundleName": "Markdown Converter",
+    "CFBundleDisplayName": "Markdown Converter",
+    "CFBundlePackageType": "XPC!",
+    "CFBundleInfoDictionaryVersion": "6.0",
+    "CFBundleShortVersionString": "1.0",
+    "CFBundleVersion": "1",
+    "CFBundleDevelopmentRegion": "en",
+    "CFBundleLocalizations": ["en", "zh-Hans", "zh-Hant"],
+    "LSMinimumSystemVersion": min_os,
+    "NSExtension": {
+        "NSExtensionPointIdentifier": "com.apple.share-services",
+        "NSExtensionPrincipalClass": "ShareViewController",
+        "NSExtensionAttributes": {
+            "NSExtensionActivationRule": {
+                "NSExtensionActivationSupportsFileWithMaxCount": 200,
+            },
+        },
+    },
+}
+with open(appex + "/Contents/Info.plist", "wb") as f:
+    plistlib.dump(d, f)
+print("  share Info.plist OK")
+PY
+}
+
+# ------------------------------------------------------------
 # 新版：Swift 图形界面（通用二进制 arm64 + x86_64）
 # ------------------------------------------------------------
 build_swift_app() {
@@ -177,8 +228,14 @@ with open(bundle + "/Contents/Info.plist", "wb") as f:
 print("  Info.plist OK")
 PY
 
+  build_share_extension
+
   echo "==> 临时签名（ad-hoc）"
-  codesign --force --deep --sign - "$APP_BUNDLE"
+  # 先签分享扩展（需要沙盒 entitlements），再签外层 app。
+  # 不能用 --deep：它会重签扩展并丢掉 entitlements。
+  codesign --force --sign - --entitlements share-extension/ShareExtension.entitlements \
+    "$APP_BUNDLE/Contents/PlugIns/MarkdownConverterShare.appex"
+  codesign --force --sign - "$APP_BUNDLE"
 
   if [ "$MODE" = "release" ]; then
     echo "==> 打包 zip"
@@ -191,6 +248,7 @@ PY
   echo ""
   echo "✅ 构建完成：$APP_BUNDLE"
   echo "   双击打开窗口；也可以把文件拖到图标上自动转换"
+  echo "   分享菜单：安装到 /Applications 并打开一次后，在 系统设置 → 隐私与安全性/登录项与扩展 → 分享 里勾选 Markdown Converter"
 }
 
 if [ "$MODE" = "droplet" ]; then

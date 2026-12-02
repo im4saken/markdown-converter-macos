@@ -82,6 +82,19 @@ cp icon/icon.icns /tmp/MarkdownConverter.app/Contents/Resources/
 4. 点「开始转换」，每个文件会显示 等待中 → 转换中 → ✓ / ✗；双击已转换的行可在 Finder 中显示结果
 5. 直接把文件拖到应用图标上（或「打开方式」）也可以：文件会加入列表并**自动开始转换**
 
+### 分享菜单（Share Sheet）
+
+不用先打开应用：在访达里选中文件 →「分享」(或右键 → 分享) → **Markdown Converter**，文件会交给应用并自动开始转换。
+
+- 把应用放到 `/Applications` 并打开一次，系统才会发现这个分享扩展
+- 第一次需要手动启用：**系统设置 → 隐私与安全性 → 扩展 → 分享**（macOS 13+ 在 **登录项与扩展** 里），勾选 Markdown Converter
+- 没出现在菜单里？终端执行：
+  ```bash
+  pluginkit -a "/Applications/Markdown 转换器.app/Contents/PlugIns/MarkdownConverterShare.appex"
+  pluginkit -e use -i com.local.markdown-converter.share
+  ```
+- 扩展只负责转交文件，转换仍由主应用完成；不支持的格式会在主窗口提示“已忽略”
+
 **Python 查找顺序**（找到第一个能 `import markitdown` 的）：菜单里「选择 Python…」设置的路径 → 构建时写入的 `config.json`（仅本地构建）→ `~/.venvs/markitdown` → pipx / uv 的 markitdown 环境 → `/opt/homebrew/bin/python3` → `/usr/local/bin/python3`。
 都找不到时会弹窗提示，可以手动选择。推荐用 pipx 安装：
 
@@ -118,6 +131,7 @@ pipx install "markitdown[pdf,docx,pptx,xlsx]"
 .
 ├── convert.py          # 核心转换脚本（--stream / --outdir）
 ├── swift/              # Swift 图形界面（AppKit，无第三方依赖）
+├── share-extension/    # 分享菜单扩展（.appex）
 ├── main.applescript    # 旧版拖放应用源码（AppleScript，--droplet-only）
 ├── docs/PLAN-SWIFT-UI.md  # 设计方案
 ├── build.sh            # 构建脚本（--release / --droplet-only）
