@@ -192,6 +192,7 @@ pipx install "markitdown[pdf,docx,pptx,xlsx]"
 
 ## 致謝
 
+- 基於 [unim1012-netizen/markdown-converter-macos](https://github.com/unim1012-netizen/markdown-converter-macos)（MIT）。轉換引擎：[microsoft/markitdown](https://github.com/microsoft/markitdown)（MIT）。
 - App 圖示：原始圖像由 Google Gemini 生成（2026）；以 Pillow 套用圖示形狀並封裝。
 
 ## 授權

@@ -192,6 +192,7 @@ Release builds are ad-hoc signed and not notarized by Apple, so Gatekeeper block
 
 ## Credits
 
+- Based on [unim1012-netizen/markdown-converter-macos](https://github.com/unim1012-netizen/markdown-converter-macos) (MIT). Conversion engine: [microsoft/markitdown](https://github.com/microsoft/markitdown) (MIT).
 - App icon: artwork generated with Google Gemini (2026); shaped and packaged with Pillow.
 
 ## License
