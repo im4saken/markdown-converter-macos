@@ -11,6 +11,9 @@ final class MainWindowController: NSObject, NSTableViewDataSource, NSTableViewDe
     private var runItems: [FileItem] = []
     private var pendingRetryFailed: Bool?   // 等 Python 环境就绪后要开始的一轮（retryFailed 参数）
     private var restartAfterRun = false
+    // 拖入时被拒绝的数量：跟着这一轮转换保留下来，最后并进汇总行，避免提示被“转换中…”覆盖后看不到
+    private var carriedOverLimit = 0
+    private var carriedIgnored = 0
     private var quitAlert: NSAlert?
     private var quitCompletion: ((Bool) -> Void)?
 
@@ -253,8 +256,15 @@ final class MainWindowController: NSObject, NSTableViewDataSource, NSTableViewDe
         if overLimit > 0 { notes.append(String(format: S.overLimitFormat, overLimit, limit)) }
         if ignored > 0 { notes.append(String(format: S.ignoredFormat, ignored)) }
         if duplicates > 0 { notes.append(String(format: S.alreadyListedFormat, duplicates)) }
-        // 超出上限的警告任何时候都要显示；其他提示只在空闲时显示
-        if !notes.isEmpty, overLimit > 0 || !isRunning {
+        // 会触发 / 正在进行转换时，这些提示要留到汇总行里；否则就是立刻显示的一次性提示
+        let carry = isRunning || (autoStart && added > 0)
+        if carry {
+            carriedOverLimit += overLimit
+            carriedIgnored += ignored
+        }
+        if isRunning {
+            setStatus(statusWithCarriedNotes(S.statusRunning).text, warning: carriedOverLimit > 0)
+        } else if !notes.isEmpty {
             setStatus(notes.joined(separator: S.noteSeparator), warning: overLimit > 0)
         }
         updateButtons()
@@ -284,6 +294,8 @@ final class MainWindowController: NSObject, NSTableViewDataSource, NSTableViewDe
         items.removeAll()
         itemsByKey.removeAll()
         pendingRetryFailed = nil
+        carriedOverLimit = 0
+        carriedIgnored = 0
         table.reloadData()
         setStatus(S.statusIdle)
         updateButtons()
@@ -427,7 +439,8 @@ final class MainWindowController: NSObject, NSTableViewDataSource, NSTableViewDe
             return
         }
         run = r
-        setStatus(S.statusRunning)
+        let running = statusWithCarriedNotes(S.statusRunning)
+        setStatus(running.text, warning: running.warning)
         updateButtons()
     }
 
@@ -478,13 +491,31 @@ final class MainWindowController: NSObject, NSTableViewDataSource, NSTableViewDe
         if remaining > 0 && !restartAfterRun {
             summary += S.noteSeparator + String(format: S.remainingFormat, remaining)
         }
-        setStatus(summary, warning: remaining > 0 && !restartAfterRun)
+        let final = statusWithCarriedNotes(summary)
+        setStatus(final.text, warning: final.warning || (remaining > 0 && !restartAfterRun))
+        if !restartAfterRun {
+            // 已经并进汇总行了；接着还要再跑一轮的话先留着，等最后一轮的汇总一起显示
+            carriedOverLimit = 0
+            carriedIgnored = 0
+        }
         updateButtons()
 
         if restartAfterRun {
             restartAfterRun = false
             beginRun(retryFailed: false)
         }
+    }
+
+    /// 在一句状态后面附上“有 N 个文件未加入 / 已忽略”之类被拒绝的提示。
+    private func statusWithCarriedNotes(_ base: String) -> (text: String, warning: Bool) {
+        var parts = [base]
+        if carriedOverLimit > 0 {
+            parts.append(String(format: S.overLimitFormat, carriedOverLimit, AppSettings.maxFiles))
+        }
+        if carriedIgnored > 0 {
+            parts.append(String(format: S.ignoredFormat, carriedIgnored))
+        }
+        return (parts.joined(separator: S.noteSeparator), carriedOverLimit > 0)
     }
 
     private func isDone(_ item: FileItem) -> Bool {
