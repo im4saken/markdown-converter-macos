@@ -116,7 +116,7 @@ cp icon/icon.icns /tmp/MarkdownConverter.app/Contents/Resources/
   ```bash
   /System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/LaunchServices.framework/Support/lsregister -f "/Applications/Markdown 转换器.app"
   ```
-  （想看轉交失敗的原因：`log show --last 5m --predicate 'subsystem == "com.local.markdown-converter.share"'`）
+  （想看轉交失敗的原因：`log stream --level info --predicate 'process == "MarkdownConverterShare"'`）
 - 擴充功能只負責轉交檔案，轉換仍由主應用程式完成；不支援的格式（例如圖片、`.md`）會由擴充功能先過濾：分享面板會短暫顯示「已略過 N 個檔案：不支援的格式」，只把支援的檔案送進 App（系統不允許沙盒擴充功能把 App 未宣告的類型轉交給它）
 
 ### 一次最多處理的檔案數

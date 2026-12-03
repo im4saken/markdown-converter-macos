@@ -116,7 +116,7 @@ No need to open the app first: select files in Finder → Share (or right-click 
   ```bash
   /System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/LaunchServices.framework/Support/lsregister -f "/Applications/Markdown 转换器.app"
   ```
-  (To see why a hand-off failed: `log show --last 5m --predicate 'subsystem == "com.local.markdown-converter.share"'`)
+  (To see why a hand-off failed: `log stream --level info --predicate 'process == "MarkdownConverterShare"'`)
 - The extension only passes files along; the main app does the conversion. Unsupported formats (for example images or `.md`) are filtered out by the extension: the Share sheet briefly shows "N file(s) skipped: unsupported type" and only the supported files are sent. (macOS refuses to hand undeclared types from the sandboxed extension to the app.)
 
 ### Files at a time
