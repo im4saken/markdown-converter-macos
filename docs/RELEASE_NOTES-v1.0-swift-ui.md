@@ -17,7 +17,6 @@ A native macOS front-end for converting documents to Markdown with
   installs automatically (pipx, uv, venvs, Homebrew) or lets you point to a Python, a
   virtual-environment folder, or the `markitdown` command in Settings.
 - **Languages follow the system**: English, 繁體中文, 简体中文.
-- **Elapsed-time counter** while converting, with the total in the summary line.
 - **Universal app**: Apple Silicon and Intel, macOS 12 or later.
 - The original AppleScript drag-and-drop app is still available (`./build.sh --droplet-only`).
 
@@ -58,7 +57,6 @@ Based on [unim1012-netizen/markdown-converter-macos](https://github.com/unim1012
 - **Python / markitdown 檢查**：自動偵測常見安裝位置，也可在「設定」中指定 Python、虛擬環境資料夾或
   `markitdown` 指令。
 - 介面語言跟隨系統：繁體中文、English、简体中文。
-- **耗時顯示**：轉換時即時顯示已耗時間，完成後摘要列顯示總耗時。
 - 通用版本（Apple 晶片與 Intel），需要 macOS 12 或更新版本。
 
 **安裝**：下載並解壓縮 zip，把 App 拖到「應用程式」；先安裝 markitdown
