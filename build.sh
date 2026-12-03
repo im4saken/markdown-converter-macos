@@ -15,8 +15,8 @@ set -euo pipefail
 APP_NAME="Markdown 转换器"
 OUT_DIR="dist"
 MIN_MACOS="12.0"
-APP_VERSION="1.1"   # CFBundleShortVersionString; bump for every release
-APP_BUILD="2"       # CFBundleVersion; bump for every release
+APP_VERSION="1.1.1"   # CFBundleShortVersionString; bump for every release
+APP_BUILD="3"       # CFBundleVersion; bump for every release
 BUNDLE_ID="com.local.markdown-converter"
 MODE="local"   # local | release | droplet
 
