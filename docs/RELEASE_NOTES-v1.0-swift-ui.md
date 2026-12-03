@@ -17,6 +17,7 @@ A native macOS front-end for converting documents to Markdown with
   installs automatically (pipx, uv, venvs, Homebrew) or lets you point to a Python, a
   virtual-environment folder, or the `markitdown` command in Settings.
 - **Languages follow the system**: English, 繁體中文, 简体中文.
+- **Elapsed-time counter** while converting, with the total in the summary line.
 - **Universal app**: Apple Silicon and Intel, macOS 12 or later.
 - The original AppleScript drag-and-drop app is still available (`./build.sh --droplet-only`).
 
@@ -35,8 +36,8 @@ A native macOS front-end for converting documents to Markdown with
 ## Known limitations
 - Not notarized (ad-hoc signed). Expect the Gatekeeper step above.
 - The app does not bundle markitdown or Python; it uses the one you installed.
-- The Share extension is ad-hoc signed and may need `pluginkit -a` / `pluginkit -e use`
-  to appear (see the README). [Remove or reword after you have checked it on your Mac.]
+- The Share extension is ad-hoc signed: enable it once in System Settings (Login Items & Extensions → Sharing).
+  If it still does not appear, use `pluginkit -a` / `pluginkit -e use` (see the README).
 - The legacy droplet's own dialogs and the `convert.py` summary text are Simplified Chinese.
 
 ## Credits
@@ -57,6 +58,7 @@ Based on [unim1012-netizen/markdown-converter-macos](https://github.com/unim1012
 - **Python / markitdown 檢查**：自動偵測常見安裝位置，也可在「設定」中指定 Python、虛擬環境資料夾或
   `markitdown` 指令。
 - 介面語言跟隨系統：繁體中文、English、简体中文。
+- **耗時顯示**：轉換時即時顯示已耗時間，完成後摘要列顯示總耗時。
 - 通用版本（Apple 晶片與 Intel），需要 macOS 12 或更新版本。
 
 **安裝**：下載並解壓縮 zip，把 App 拖到「應用程式」；先安裝 markitdown
@@ -65,4 +67,4 @@ Based on [unim1012-netizen/markdown-converter-macos](https://github.com/unim1012
 分享選單需先開啟 App 一次，再到「系統設定 → 擴充功能 → 分享」啟用。
 
 **已知限制**：未經 Apple 公證；不內建 markitdown 與 Python；分享擴充功能使用臨時簽署，
-可能需要手動執行 `pluginkit`。
+需在系統設定啟用一次，必要時手動執行 `pluginkit`。

@@ -12,7 +12,7 @@ Built on Microsoft's open-source [markitdown](https://github.com/microsoft/marki
 
 > ⚠️ **Python and markitdown are NOT included in this app.** It calls a Python 3.10+ on your Mac that already has markitdown installed. The easiest way: `pipx install "markitdown[pdf,docx,pptx,xlsx]"`. If none is found, the app says so at launch and in Settings. Details: [markitdown / Python environment](#markitdown--python-environment).
 
-> **Status**: the Swift app has been tested by hand on macOS 26 / Apple Silicon (system language Traditional Chinese): build, drop on icon, Chinese and spaced filenames, file limit, re-adding files, quit confirmation, Settings window, automatic Python detection, localization. **Not yet verified**: the live Finder Share menu (it must be enabled in System Settings first) and `./build.sh --release` packaging. Design and test checklist: [docs/PLAN-SWIFT-UI.md](docs/PLAN-SWIFT-UI.md).
+> **Status**: the Swift app has been tested by hand on macOS 26 / Apple Silicon (system language Traditional Chinese): build, drop on icon, Chinese and spaced filenames, file limit, re-adding files, quit confirmation, Settings window, automatic Python detection, localization. Also verified: the live Finder Share menu (enable it once in System Settings), the `./build.sh --release` zip, custom Python locations and the English UI. **Not yet checked**: the Simplified Chinese UI and the About panel's visual rendering. Design and test checklist: [docs/PLAN-SWIFT-UI.md](docs/PLAN-SWIFT-UI.md).
 
 ## Features
 

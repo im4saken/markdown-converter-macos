@@ -12,7 +12,7 @@
 
 > ⚠️ **本应用不包含 Python 和 markitdown。** 它会调用你 Mac 上已安装 markitdown 的 Python 3.10+。最简单的安装方式：`pipx install "markitdown[pdf,docx,pptx,xlsx]"`。如果找不到，应用会在启动时和「设置」里提示。详见 [markitdown / Python 环境](#markitdown--python-环境)。
 
-> **状态**：Swift 图形界面已在 macOS 26 / Apple 芯片（系统语言 繁體中文）上手动测试通过：构建、拖到图标、中文与带空格文件名、文件数上限、重新加入、退出确认、设置面板、Python 环境自动检测、本地化。**尚未验证**：访达「分享」菜单的实机效果（需先在系统设置里启用）和 `./build.sh --release` 打包。设计与测试清单见 [docs/PLAN-SWIFT-UI.md](docs/PLAN-SWIFT-UI.md)。
+> **状态**：Swift 图形界面已在 macOS 26 / Apple 芯片（系统语言 繁體中文）上手动测试通过：构建、拖到图标、中文与带空格文件名、文件数上限、重新加入、退出确认、设置面板、Python 环境自动检测、本地化。另已验证：访达「分享」菜单实机效果（需先在系统设置里启用一次）、`./build.sh --release` 打包、自定义 Python 位置和英文界面。**尚未检查**：简体中文界面与「关于」面板的外观。设计与测试清单见 [docs/PLAN-SWIFT-UI.md](docs/PLAN-SWIFT-UI.md)。
 
 ## 功能
 
