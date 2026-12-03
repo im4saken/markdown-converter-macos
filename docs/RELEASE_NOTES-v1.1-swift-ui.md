@@ -11,6 +11,7 @@ Update to [v1.0-swift-ui](https://github.com/im4saken/markdown-converter-macos/r
 - The counter keeps running while a dialog (such as the quit confirmation) is open.
 - Localized in English, 繁體中文 and 简体中文.
 - The app and the Share extension now report version 1.1 (build 2).
+- **Cleaner release zip**: on macOS 27.2+ the build could put hidden `._*` files into the zip, which could make the unzipped app fail signature verification ("damaged"). The zip is now cleaned and verified at build time. If v1.0 gave you that error, use this version.
 
 ## Install
 Same as v1.0: unzip, move the app to `/Applications`, open it once, and allow it in
@@ -28,5 +29,6 @@ See the [README](https://github.com/im4saken/markdown-converter-macos#readme).
 - 開著對話框（例如結束確認）時，計時也不會暫停。
 - 介面支援 English、繁體中文、简体中文。
 - App 與分享擴充功能的版本號更新為 1.1（build 2）。
+- **更乾淨的發佈壓縮檔**：在 macOS 27.2 以上建置時，zip 可能混入隱藏的 `._*` 檔，導致解壓後的 App 簽章驗證失敗（顯示「已損毀」）。現在建置時會自動清除並驗證。若 v1.0 遇到此問題，請改用本版本。
 
 安裝方式與 v1.0 相同：解壓縮後放到「應用程式」，首次開啟需在「系統設定 → 隱私權與安全性」按「仍要打開」（未經 Apple 公證）。分享選單需在「系統設定 → 登入項目與擴充功能 → 分享」啟用一次。
