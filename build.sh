@@ -259,6 +259,32 @@ PY
     local zip="$OUT_DIR/Markdown-Converter-macOS-universal.zip"
     rm -f "$zip"
     ditto -c -k --keepParent "$APP_BUNDLE" "$zip"
+
+    # macOS 27.2+ 给新文件打上受保护的 com.apple.provenance 扩展属性（xattr -c 清不掉），
+    # ditto 会把它存成 AppleDouble 的 ._* 条目，解压后签名校验会报 "file added"。
+    # 所以直接从 zip 里删掉这些条目（只删条目，内容和签名不受影响）。
+    zip -q -d "$zip" '*/._*' '._*' '__MACOSX/*' >/dev/null 2>&1 || true
+
+    echo "==> 校验 zip"
+    if unzip -Z1 "$zip" | grep -E '(^|/)\._|^__MACOSX/' >/dev/null; then
+      echo "❌ zip 里仍有 AppleDouble (._*) 条目：" >&2
+      unzip -Z1 "$zip" | grep -E '(^|/)\._|^__MACOSX/' | head >&2
+      exit 1
+    fi
+    local verify_dir
+    verify_dir="$(mktemp -d)"
+    unzip -q "$zip" -d "$verify_dir"
+    local unzipped="$verify_dir/$(basename "$APP_BUNDLE")"
+    for target in "$unzipped" "$unzipped"/Contents/PlugIns/*.appex; do
+      if ! codesign --verify --deep --strict "$target" 2>"$verify_dir/err"; then
+        echo "❌ 解压后的签名校验失败：$target" >&2
+        cat "$verify_dir/err" >&2
+        rm -rf "$verify_dir"
+        exit 1
+      fi
+    done
+    rm -rf "$verify_dir"
+    echo "   zip 干净，签名校验通过"
     echo "   $zip"
   fi
 
