@@ -8,10 +8,24 @@ private let log = Logger(subsystem: "com.local.markdown-converter.share", catego
 @objc(ShareViewController)
 final class ShareViewController: NSViewController {
     private var started = false
+    private var label: NSTextField?
+
+    /// 与主应用 FileItem.supportedExtensions / Info.plist 的 CFBundleDocumentTypes 保持一致。
+    /// 主应用没有声明的类型（如 .png、.md），沙盒扩展用 NSWorkspace.open 交给它会被系统拒绝
+    /// （NSCocoaErrorDomain 256 / “无法打开指定的文件或 URL”），所以在这里先过滤掉。
+    private static let supportedExtensions: Set<String> = [
+        "pdf", "docx", "pptx", "xlsx", "xls", "html", "csv", "txt", "epub",
+    ]
+
+    private static func isSupported(_ url: URL) -> Bool {
+        if (try? url.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true { return true }
+        return supportedExtensions.contains(url.pathExtension.lowercased())
+    }
 
     override func loadView() {
         let v = NSView(frame: NSRect(x: 0, y: 0, width: 320, height: 90))
         let label = NSTextField(labelWithString: NSLocalizedString("Sending to Markdown Converter…", comment: ""))
+        self.label = label
         label.translatesAutoresizingMaskIntoConstraints = false
         v.addSubview(label)
         NSLayoutConstraint.activate([
@@ -81,6 +95,16 @@ final class ShareViewController: NSViewController {
             finish()
             return
         }
+        let supported = urls.filter { Self.isSupported($0) }
+        let skipped = urls.count - supported.count
+        if skipped > 0 {
+            log.info("skipping \(skipped, privacy: .public) unsupported file(s)")
+        }
+        guard !supported.isEmpty else {
+            showSkippedThenFinish(skipped)
+            return
+        }
+        let urls = supported
         // 沙盒扩展对分享面板给的 URL 要先声明访问再交给 open（对非 security-scoped 的 URL 是无害的空操作）
         let scoped = urls.filter { $0.startAccessingSecurityScopedResource() }
         let config = NSWorkspace.OpenConfiguration()
@@ -92,11 +116,22 @@ final class ShareViewController: NSViewController {
             if let error = error {
                 // 例如 LaunchServices 记录过期（kLSApplicationNotFoundErr）：系统只会弹一个含糊的提示，这里留下日志
                 log.error("hand-off failed: \(error.localizedDescription, privacy: .public) (\((error as NSError).domain, privacy: .public) \((error as NSError).code, privacy: .public))")
+                for u in urls {
+                    log.error("  file: \(u.path, privacy: .public) exists: \(FileManager.default.fileExists(atPath: u.path), privacy: .public)")
+                }
             } else {
                 log.info("hand-off ok, app launched: \(app != nil, privacy: .public)")
             }
-            DispatchQueue.main.async { self?.finish() }
+            DispatchQueue.main.async {
+                if skipped > 0 { self?.showSkippedThenFinish(skipped) } else { self?.finish() }
+            }
         }
+    }
+
+    /// 有文件因为格式不支持被跳过：在分享面板里提示一下，约 2 秒后关闭
+    private func showSkippedThenFinish(_ skipped: Int) {
+        label?.stringValue = String(format: NSLocalizedString("%d file(s) skipped: unsupported type", comment: ""), skipped)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) { [weak self] in self?.finish() }
     }
 
     private func finish() {
