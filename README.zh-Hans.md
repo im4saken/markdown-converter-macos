@@ -112,6 +112,11 @@ cp icon/icon.icns /tmp/MarkdownConverter.app/Contents/Resources/
   pluginkit -a "/Applications/Markdown 转换器.app/Contents/PlugIns/MarkdownConverterShare.appex"
   pluginkit -e use -i com.local.markdown-converter.share
   ```
+- 分享时提示「无法打开指定的文件或 URL」？通常是直接覆盖安装的 App 之后，系统里的登记信息过期了。重新登记即可：
+  ```bash
+  /System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/LaunchServices.framework/Support/lsregister -f "/Applications/Markdown 转换器.app"
+  ```
+  （想看转交失败的原因：`log show --last 5m --predicate 'subsystem == "com.local.markdown-converter.share"'`）
 - 扩展只负责转交文件，转换仍由主应用完成；不支持的格式会在主窗口提示“已忽略”
 
 ### 一次最多处理的文件数

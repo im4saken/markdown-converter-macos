@@ -112,6 +112,11 @@ No need to open the app first: select files in Finder → Share (or right-click 
   pluginkit -a "/Applications/Markdown 转换器.app/Contents/PlugIns/MarkdownConverterShare.appex"
   pluginkit -e use -i com.local.markdown-converter.share
   ```
+- Share says the app "cannot open the specified file or URL"? This usually happens after you replaced the installed app in place: macOS has a stale registration. Re-register it:
+  ```bash
+  /System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/LaunchServices.framework/Support/lsregister -f "/Applications/Markdown 转换器.app"
+  ```
+  (To see why a hand-off failed: `log show --last 5m --predicate 'subsystem == "com.local.markdown-converter.share"'`)
 - The extension only passes files along; the main app does the conversion. Unsupported formats are reported as "ignored" in the main window
 
 ### Files at a time

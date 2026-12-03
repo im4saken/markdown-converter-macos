@@ -1,4 +1,7 @@
 import AppKit
+import os
+
+private let log = Logger(subsystem: "com.local.markdown-converter.share", category: "share")
 
 /// 分享菜单入口：收到文件后交给主应用（走和“拖到图标上”相同的 open 事件），然后立刻结束。
 /// 扩展运行在沙盒里，只负责转交；真正的转换由未沙盒的主应用完成。
@@ -78,9 +81,20 @@ final class ShareViewController: NSViewController {
             finish()
             return
         }
+        // 沙盒扩展对分享面板给的 URL 要先声明访问再交给 open（对非 security-scoped 的 URL 是无害的空操作）
+        let scoped = urls.filter { $0.startAccessingSecurityScopedResource() }
         let config = NSWorkspace.OpenConfiguration()
         config.activates = true
-        NSWorkspace.shared.open(urls, withApplicationAt: hostAppURL(), configuration: config) { [weak self] _, _ in
+        let host = hostAppURL()
+        log.info("handing \(urls.count, privacy: .public) file(s) to \(host.path, privacy: .public)")
+        NSWorkspace.shared.open(urls, withApplicationAt: host, configuration: config) { [weak self] app, error in
+            scoped.forEach { $0.stopAccessingSecurityScopedResource() }
+            if let error = error {
+                // 例如 LaunchServices 记录过期（kLSApplicationNotFoundErr）：系统只会弹一个含糊的提示，这里留下日志
+                log.error("hand-off failed: \(error.localizedDescription, privacy: .public) (\((error as NSError).domain, privacy: .public) \((error as NSError).code, privacy: .public))")
+            } else {
+                log.info("hand-off ok, app launched: \(app != nil, privacy: .public)")
+            }
             DispatchQueue.main.async { self?.finish() }
         }
     }
