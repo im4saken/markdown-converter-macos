@@ -15,6 +15,8 @@ set -euo pipefail
 APP_NAME="Markdown 转换器"
 OUT_DIR="dist"
 MIN_MACOS="12.0"
+APP_VERSION="1.1"   # CFBundleShortVersionString; bump for every release
+APP_BUILD="2"       # CFBundleVersion; bump for every release
 BUNDLE_ID="com.local.markdown-converter"
 MODE="local"   # local | release | droplet
 
@@ -127,9 +129,9 @@ build_share_extension() {
     -output "$appex/Contents/MacOS/MarkdownConverterShare"
   cp -R share-extension/Resources/*.lproj "$appex/Contents/Resources/"
 
-  python3 - "$appex" "$BUNDLE_ID" "$MIN_MACOS" <<'PY'
+  python3 - "$appex" "$BUNDLE_ID" "$MIN_MACOS" "$APP_VERSION" "$APP_BUILD" <<'PY'
 import plistlib, sys
-appex, bid, min_os = sys.argv[1:4]
+appex, bid, min_os, version, build = sys.argv[1:6]
 d = {
     "CFBundleExecutable": "MarkdownConverterShare",
     "CFBundleIdentifier": bid + ".share",
@@ -137,8 +139,8 @@ d = {
     "CFBundleDisplayName": "Markdown Converter",
     "CFBundlePackageType": "XPC!",
     "CFBundleInfoDictionaryVersion": "6.0",
-    "CFBundleShortVersionString": "1.0",
-    "CFBundleVersion": "1",
+    "CFBundleShortVersionString": version,
+    "CFBundleVersion": build,
     "CFBundleDevelopmentRegion": "en",
     "CFBundleLocalizations": ["en", "zh-Hans", "zh-Hant"],
     "LSMinimumSystemVersion": min_os,
@@ -202,9 +204,9 @@ PY
   fi
 
   echo "==> 生成 Info.plist（含文档类型，Finder 才允许把文件拖到图标上）"
-  python3 - "$APP_BUNDLE" "$APP_NAME" "$BUNDLE_ID" "$MIN_MACOS" <<'PY'
+  python3 - "$APP_BUNDLE" "$APP_NAME" "$BUNDLE_ID" "$MIN_MACOS" "$APP_VERSION" "$APP_BUILD" <<'PY'
 import plistlib, sys
-bundle, name, bid, min_os = sys.argv[1:5]
+bundle, name, bid, min_os, version, build = sys.argv[1:7]
 exts = ["pdf", "docx", "pptx", "xlsx", "xls", "html", "csv", "txt", "epub"]
 d = {
     "CFBundleExecutable": "MarkdownConverter",
@@ -217,8 +219,8 @@ d = {
     "NSHumanReadableCopyright": "Copyright (c) 2026 im4saken. MIT License.",
     "CFBundlePackageType": "APPL",
     "CFBundleInfoDictionaryVersion": "6.0",
-    "CFBundleShortVersionString": "1.0",
-    "CFBundleVersion": "1",
+    "CFBundleShortVersionString": version,
+    "CFBundleVersion": build,
     "CFBundleIconFile": "icon",
     "LSMinimumSystemVersion": min_os,
     "NSHighResolutionCapable": True,
